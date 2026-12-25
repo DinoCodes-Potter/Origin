@@ -4,7 +4,7 @@
 
 <br>
 
-![Version](https://img.shields.io/badge/version-2.0.0-7c6cf0)
+![Version](https://img.shields.io/badge/version-2.0.1-7c6cf0)
 ![Platform](https://img.shields.io/badge/platform-macOS%2013%2B-black)
 ![Swift](https://img.shields.io/badge/Swift-SwiftUI-orange)
 ![Privacy](https://img.shields.io/badge/search-on--device-green)

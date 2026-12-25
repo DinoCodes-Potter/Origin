@@ -1,11 +1,11 @@
 ## If you can describe it, Origin can find it.
 
-The first release of Origin, a file search app for macOS.
+### Fixed
+- Folder and speech permission prompts now appear on the intro's permissions page instead of at launch.
+- Indexing starts after you finish the intro.
 
-- **Describe it:** find a photo by what it shows, or start with `recall` to describe what you were working on
-- **Search inside:** PDFs and scans, documents, code, speech and video frames
-- **Find by source:** the site or sender a file came from
-- **Ask your files:** an optional local model that answers from your indexed text
+### Added
+- A warning on the permissions page: the first indexing takes a while and your Mac may get hot.
 
 ### Install
 Download the `.dmg` below (Apple silicon), open it and drag Origin onto Applications. The app is not notarized, so on first launch open **System Settings > Privacy & Security** and choose **Open Anyway**.
