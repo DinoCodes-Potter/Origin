@@ -71,7 +71,7 @@ flowchart LR
 
 ## Install
 
-**Download:** get the zip from the [latest release](../../releases/latest), unzip it and move **Origin** to Applications. The download is for Apple silicon. The app is not notarized, so macOS blocks the first launch: open **System Settings > Privacy & Security** and choose **Open Anyway**.
+**Download:** get the `.dmg` from the [latest release](../../releases/latest), open it and drag **Origin** onto Applications. The download is for Apple silicon. The app is not notarized, so macOS blocks the first launch: open **System Settings > Privacy & Security** and choose **Open Anyway**.
 
 **Or build it yourself:**
 

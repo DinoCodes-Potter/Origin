@@ -8,4 +8,4 @@ The first release of Origin, a file search app for macOS.
 - **Ask your files:** an optional local model that answers from your indexed text
 
 ### Install
-Download the zip below (Apple silicon), unzip it and move Origin to Applications. The app is not notarized, so on first launch open **System Settings > Privacy & Security** and choose **Open Anyway**.
+Download the `.dmg` below (Apple silicon), open it and drag Origin onto Applications. The app is not notarized, so on first launch open **System Settings > Privacy & Security** and choose **Open Anyway**.

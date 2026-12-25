@@ -25,14 +25,18 @@ jobs:
         run: ./build.sh
       - name: Package
         run: |
+          mkdir build/dmg
+          cp -R build/Origin.app build/dmg/
+          ln -s /Applications build/dmg/Applications
           cd build
-          ditto -c -k --keepParent Origin.app "Origin-macOS-$(uname -m).zip"
-          shasum -a 256 Origin-macOS-*.zip > SHA256SUMS.txt
+          hdiutil create -volname Origin -srcfolder dmg -ov -format UDZO "Origin-macOS-$(uname -m).dmg"
+          hdiutil verify Origin-macOS-*.dmg
+          shasum -a 256 Origin-macOS-*.dmg > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: Origin
           path: |
-            build/*.zip
+            build/*.dmg
             build/SHA256SUMS.txt
       # To release, change .github/release-version and release-notes.md, then push to main.
       - name: Publish the release
@@ -41,9 +45,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(cat .github/release-version)
-          if gh release view "v$version" >/dev/null 2>&1; then
-            echo "v$version is already published."
-          else
-            gh release create "v$version" build/*.zip build/SHA256SUMS.txt --target "$GITHUB_SHA" \
+          tag="v$version"
+          files=(build/*.dmg build/SHA256SUMS.txt)
+          if ! assets=$(gh release view "$tag" --json assets --jq '.assets[].name' 2>/dev/null); then
+            gh release create "$tag" "${files[@]}" --target "$GITHUB_SHA" \
               --title "Origin $version" --notes-file .github/release-notes.md
+          elif ! grep -q '\.dmg$' <<<"$assets"; then
+            gh release upload "$tag" "${files[@]}" --clobber
+            gh release delete-asset "$tag" Origin-macOS-arm64.zip --yes
+            gh release edit "$tag" --notes-file .github/release-notes.md
+          else
+            echo "$tag is already published."
           fi
