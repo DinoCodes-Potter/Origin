@@ -28,7 +28,6 @@ enum SettingsTab: String, CaseIterable {
 
 /// A sidebar and a grouped form, laid out like System Settings.
 struct SettingsView: View {
-    @ObservedObject var license: LicenseManager
     @StateObject private var state = SettingsState()
     @Namespace private var highlight
 
@@ -310,23 +309,6 @@ struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
 
-            Section("License") {
-                switch license.state {
-                case .development:
-                    Text("Development build. Licensing is switched off.")
-                        .foregroundStyle(.secondary)
-                case .unlocked(let email):
-                    LabeledContent("Licensed to", value: email)
-                    Button("Remove License") { license.deactivate() }
-                case .trial(let days):
-                    Text("Free trial: \(days) day\(days == 1 ? "" : "s") left.")
-                    activation
-                case .expired:
-                    Text("Your free trial has ended.")
-                    activation
-                }
-            }
-
             Section("Privacy") {
                 Text("Origin indexes file names and searches contents on this Mac. It also reads the text in screenshots, on this Mac, and keeps it in Application Support. It connects to the internet only if you download the optional local model, from GitHub and Hugging Face.")
                     .font(.callout)
@@ -336,18 +318,6 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
     }
-
-    @ViewBuilder
-    private var activation: some View {
-        Button("Buy Origin") { NSWorkspace.shared.open(Config.purchaseURL) }
-        HStack {
-            TextField("License key", text: $state.key)
-            Button("Activate") { state.message = license.activate(state.key) ?? "" }
-        }
-        if !state.message.isEmpty {
-            Text(state.message).font(.caption).foregroundStyle(.red)
-        }
-    }
 }
 
 /// Plain observable state. The newest SwiftUI SDK turns `@State` into a macro that needs full Xcode,
@@ -356,8 +326,6 @@ final class SettingsState: ObservableObject {
     @Published var trusted = AXIsProcessTrusted()
     @Published var tab = SettingsTab.general
     @Published var launchAtLogin = SMAppService.mainApp.status == .enabled
-    @Published var key = ""
-    @Published var message = ""
 }
 
 // MARK: - Library

@@ -11,22 +11,15 @@ import UniformTypeIdentifiers
 struct SearchView: View {
     @ObservedObject var model: SearchModel
     @ObservedObject var index: SourceIndex
-    @ObservedObject var license: LicenseManager
     @AppStorage("theme") private var theme = "system"
     @AppStorage("accent") private var accent = "theme"
     @AppStorage("accentHex") private var accentHex = "3B82F6"
     @AppStorage("bgHex") private var bgHex = ""
 
     var body: some View {
-        Group {
-            if license.state.isExpired {
-                PaywallView(license: license)
-            } else {
-                MainLayout(model: model, index: index)
-                    // Rebuilt when the colours change.
-                    .id(theme + accent + accentHex + bgHex)
-            }
-        }
+        MainLayout(model: model, index: index)
+        // Rebuilt when the colours change.
+        .id(theme + accent + accentHex + bgHex)
         .tint(Theme.accent)
         .onAppear { Theme.apply() }
         .onChange(of: theme) { _ in Theme.apply() }

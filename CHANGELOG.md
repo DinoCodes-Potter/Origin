@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.0 (build 76), 25 December 2026
+
+First tagged release.
+
+- Description search, quick search bar, search by contents and meaning, and optional "Ask your files".
+- Origin has no trial, paywall or license key.
+- The bundle identifier is now `io.github.dinocodes-potter.Origin`.
+
+# Development history
+
 ## v71
 
 - Settings > Library: exclude single files as well as folders, and see or reveal the index file.
@@ -36,7 +46,7 @@
 - Ranking: content matches and picture matches are now ordered by how well they fit, not appended in the order found.
 - The index format is unchanged.
 
-## 2.0
+## Search inside files
 
 - **Search inside everything:** PDF pages (scans included), photos, video frames, speech, documents and code, in a SQLite index
   at `Application Support/Origin/library.sqlite`. It updates as files change and pauses in Low Power Mode or when the Mac is hot.

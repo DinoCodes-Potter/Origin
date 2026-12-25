@@ -10,7 +10,7 @@ DerivedData/
 xcuserdata/
 *.xcuserstate
 
-# Secrets: never commit signing or license keys
+# Secrets: never commit signing keys
 *.pem
 *.p12
 *.mobileprovision

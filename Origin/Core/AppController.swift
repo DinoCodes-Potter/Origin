@@ -7,7 +7,6 @@ final class AppController: ObservableObject {
     static let shared = AppController()
 
     let index = SourceIndex()
-    let license = LicenseManager()
     let searchModel: SearchModel
 
     private var started = false
@@ -204,12 +203,11 @@ final class AppController: ObservableObject {
     // MARK: Windows
 
     func showSearch() {
-        license.refresh()
         index.rescan(minInterval: 60)
         NameIndex.shared.refresh()
         if Onboarding.completed { Indexer.shared.checkIfStale() }
         // First run has its own window; the app opens once it is finished or skipped.
-        if !license.state.isExpired, !Onboarding.completed {
+        if !Onboarding.completed {
             searchWindow?.close()
             settingsWindow?.close()
             Onboarding.show()
@@ -248,7 +246,7 @@ final class AppController: ObservableObject {
     @discardableResult
     func prepareSearchWindow() -> NSWindow {
         if let searchWindow { return searchWindow }
-        let root = SearchView(model: searchModel, index: index, license: license)
+        let root = SearchView(model: searchModel, index: index)
         let window = NSWindow(contentViewController: NSHostingController(rootView: root))
         window.title = Config.appName
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
@@ -323,9 +321,8 @@ final class AppController: ObservableObject {
         if let panel = quickPanel, panel.isVisible, !panel.closing { panel.dismiss(); return }
         Jump.capture()
         Tabs.load()
-        license.refresh()
-        // The intro and the paywall come first.
-        guard !license.state.isExpired, Onboarding.completed else {
+        // The intro comes first.
+        guard Onboarding.completed else {
             showSearch()
             return
         }
@@ -366,9 +363,8 @@ final class AppController: ObservableObject {
     }
 
     func showSettings() {
-        license.refresh()
         if settingsWindow == nil {
-            let host = NSHostingController(rootView: SettingsView(license: license))
+            let host = NSHostingController(rootView: SettingsView())
             host.sizingOptions = []
             let window = NSWindow(contentViewController: host)
             window.title = "Settings"

@@ -1,17 +1,18 @@
 <div align="center">
 
-<img src="docs/icon.png" width="128" alt="Origin app icon">
+<img src="docs/banner.svg" width="100%" alt="Origin. If you can describe it, Origin can find it.">
 
-# Origin
+<br>
 
-## If you can describe it, Origin can find it.
-
-File search for macOS that understands names, contents, pictures and where a file came from.
-
+![Version](https://img.shields.io/badge/version-2.0.0-7c6cf0)
 ![Platform](https://img.shields.io/badge/platform-macOS%2013%2B-black)
 ![Swift](https://img.shields.io/badge/Swift-SwiftUI-orange)
 ![Privacy](https://img.shields.io/badge/search-on--device-green)
 ![License](https://img.shields.io/badge/license-proprietary-lightgrey)
+
+**File search for macOS that understands names, contents, pictures and where a file came from.**
+
+[Download](../../releases/latest) · [Features](#features) · [Privacy](docs/PRIVACY.md) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -27,6 +28,18 @@ Forgot the file name? Say what you remember.
 | Where it came from | `invoice amazon`, `resume dropbox` |
 
 `recall` starts a description search, and you can change the word in **Settings**. Finding files by what was on screen at the time, such as during a call, needs **Remember what I was doing** turned on.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Your files] --> B[On-device index]
+    B --> C[Names and origins]
+    B --> D[Text and speech]
+    B --> E[Pictures and video frames]
+    Q([Your description]) --> C & D & E
+    C & D & E --> R([The file, opened at the match])
+```
 
 ## Features
 
@@ -56,7 +69,11 @@ Forgot the file name? Say what you remember.
 **Ask your files** (optional)
 - A local model answers questions from your indexed text and lists the files it read
 
-## Quick start
+## Install
+
+**Download:** get the zip from the [latest release](../../releases/latest), unzip it and move **Origin** to Applications. The download is for Apple silicon. The app is not notarized, so macOS blocks the first launch: open **System Settings > Privacy & Security** and choose **Open Anyway**.
+
+**Or build it yourself:**
 
 ```bash
 xcode-select --install   # once, if you don't have the tools
@@ -95,10 +112,9 @@ Indexing and search happen on your Mac. See [Privacy](docs/PRIVACY.md) for what 
 
 ```
 Origin/
-  Core/        indexing, search, models, vault, licensing
+  Core/        indexing, search, models, vault
   Views/       SwiftUI interface
   Resources/   app icon, Info.plist, bundled models
-tools/         license key generation
 build.sh       command-line build
 ```
 
@@ -106,7 +122,6 @@ build.sh       command-line build
 
 - [Building](docs/BUILDING.md)
 - [Privacy](docs/PRIVACY.md)
-- [Licensing and selling](docs/LICENSING.md)
 - [Changelog](CHANGELOG.md)
 - [Third-party notices](THIRD_PARTY_NOTICES.md)
 

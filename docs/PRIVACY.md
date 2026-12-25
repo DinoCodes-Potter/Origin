@@ -8,5 +8,5 @@
 - Terminal commands, if you enable them, run with your permissions and can use the internet.
 - Description search uses Apple's on-device model on macOS 26 or later, or a local Ollama server if one is running.
 - Local models run as a separate process bound to `127.0.0.1`.
-- Web search actions and purchase links open in your browser only when you choose them.
+- Web searches open in your browser only when you choose them.
 - Crash details are written locally to `crash.log` and are not sent anywhere.

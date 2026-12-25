@@ -17,7 +17,7 @@ The app is signed ad hoc, which is fine on the Mac that built it. On another Mac
 ## Xcode
 
 1. Open `Origin.xcodeproj` (Xcode 15 or later).
-2. In **Signing & Capabilities**, choose your team and change the bundle identifier from `com.example.Origin`.
+2. In **Signing & Capabilities**, choose your team.
 3. Run with ⌘R. The icon appears in the menu bar.
 
 Liquid Glass effects on macOS 26 need Xcode 26 (Swift 6.2) to build.

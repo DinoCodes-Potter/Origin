@@ -1,0 +1,36 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    paths: ['Origin/**', 'build.sh', '.github/workflows/build.yml']
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the app
+        run: ./build.sh
+      - name: Package
+        run: |
+          cd build
+          ditto -c -k --keepParent Origin.app "Origin-macOS-$(uname -m).zip"
+          shasum -a 256 Origin-macOS-*.zip > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Origin
+          path: |
+            build/*.zip
+            build/SHA256SUMS.txt
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" build/*.zip build/SHA256SUMS.txt --clobber
