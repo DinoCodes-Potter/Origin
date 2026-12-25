@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Folder and speech permission prompts now appear on the intro's permissions page instead of at launch.
+- Indexing starts after the intro is finished.
+- The permissions page warns that the first indexing takes a while and can heat up the Mac.
+
 ## 2.0.0 (build 76), 25 December 2026
 
 First tagged release.

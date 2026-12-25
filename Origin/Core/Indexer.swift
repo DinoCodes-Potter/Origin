@@ -54,7 +54,7 @@ final class Indexer: ObservableObject {
 
     /// Reads only what is new or changed and drops what is gone. The index is kept.
     func checkForNew() {
-        guard Self.on else { return }
+        guard Self.on, Onboarding.completed else { return }
         if running { checkAgain = true; return }
         watch()
         reindex()
@@ -110,7 +110,7 @@ final class Indexer: ObservableObject {
     }
 
     func start() {
-        guard Self.on else { return }
+        guard Self.on, Onboarding.completed else { return }
         watch()
         reindex()
         timer?.invalidate()

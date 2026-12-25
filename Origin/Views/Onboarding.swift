@@ -105,7 +105,10 @@ enum Onboarding {
         defaults.set(true, forKey: "seenSplash")
         defaults.set(true, forKey: "seenWelcome3")
         defaults.removeObject(forKey: "introPage")
-        AppController.shared.index.rescan(force: true)  // Access may have changed.
+        // Scanning starts now that the intro is done.
+        AppController.shared.index.rescan(force: true)
+        Indexer.shared.restart()
+        NameIndex.shared.refresh()
 
         let done = {
             intro.orderOut(nil)
@@ -188,6 +191,21 @@ private final class OnboardingModel: ObservableObject {
         if disk != diskAccess { diskAccess = disk }
         if menus != accessibility { accessibility = menus }
         if voice != speech { speech = voice }
+    }
+
+    /// Raises the macOS prompts for Desktop, Documents and Downloads, then for speech if media search is on.
+    func requestAccess() {
+        guard page == 3 else { return }  // The person may have moved on already.
+        Onboarding.stepAside()
+        DispatchQueue.global(qos: .userInitiated).async {
+            // Listing a folder is what makes macOS ask. Each call waits for the answer.
+            for folder in SourceIndex.roots { _ = try? FileManager.default.contentsOfDirectory(atPath: folder.path) }
+            DispatchQueue.main.async {
+                guard UserDefaults.standard.bool(forKey: "mediaSearch"),
+                      SFSpeechRecognizer.authorizationStatus() == .notDetermined else { return }
+                SFSpeechRecognizer.requestAuthorization { _ in }
+            }
+        }
     }
 
     // Every Allow button opens its System Settings page: macOS shows its own prompt only once.
@@ -838,24 +856,13 @@ private struct PreferencesPage: View {
         })
     }
 
-    private var media: Binding<Bool> {
-        Binding(get: { mediaSearch }, set: { enabled in
-            mediaSearch = enabled
-            let read = { DispatchQueue.main.async {
-                let index = AppController.shared.index
-                index.readScreenshots(index.records.filter(Media.wanted))
-            } }
-            if enabled { SFSpeechRecognizer.requestAuthorization { _ in read() } } else { read() }
-        })
-    }
-
     var body: some View {
         VStack(spacing: 16) {
             Header(title: "Choose your settings", subtitle: "You can change all of these later in Settings.")
             LazyVGrid(columns: [GridItem(.fixed(300), spacing: 10), GridItem(.fixed(300), spacing: 10)], spacing: 8) {
                 row("power", "Open at login", "Ready whenever your Mac is", login, 0)
                 row("sparkles", "Animations", "Smooth motion", $animations, 1)
-                row("photo.on.rectangle", "Search media", "Inside images, audio, video", media, 2)
+                row("photo.on.rectangle", "Search media", "Inside images, audio, video", $mediaSearch, 2)
                 row("clock.arrow.circlepath", "Remember activity", "Which app was in front", $remember, 3)
                 row("sidebar.left", "Sources sidebar", "Filter by where files came from", $showSidebar, 4)
                 row("sidebar.right", "Preview pane", "See a file before opening it", $showPreview, 5)
@@ -890,7 +897,7 @@ private struct PermissionsPage: View {
     let skin: Skin
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 10) {
             Header(title: "Permissions", subtitle: "All optional. Your files stay on this Mac.")
             VStack(spacing: 8) {
                 row("externaldrive.fill", "Full Disk Access", "Recommended. Search every folder.",
@@ -917,7 +924,13 @@ private struct PermissionsPage: View {
             .padding(.horizontal, 12).padding(.vertical, 6)
             .background(skin.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .entrance(0.42)
+            Label("Heads up: the first indexing takes a while and your Mac may get hot.", systemImage: "thermometer.medium")
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(.orange)
+                .entrance(0.5)
         }
+        // A moment for the page to appear before macOS puts its prompts over it.
+        .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { model.requestAccess() } }
     }
 
     private func row(_ symbol: String, _ title: String, _ detail: String,
@@ -938,7 +951,7 @@ private struct PermissionsPage: View {
             }
         }
         .padding(.horizontal, 12)
-        .frame(height: 58)
+        .frame(height: 52)
         .modifier(HoverCard(skin: skin))
         .animation(Motion.select, value: granted)
         .entrance(0.16 + Double(index) * 0.08)

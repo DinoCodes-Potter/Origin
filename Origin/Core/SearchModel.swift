@@ -719,6 +719,7 @@ final class NameIndex {
     }
 
     func refresh(force: Bool = false) {
+        guard Onboarding.completed else { return }
         queue.async { [self] in
             if force, built != .distantPast { built = Date(timeIntervalSince1970: 0) }
             guard Date().timeIntervalSince(built) > 600 else { return }

@@ -319,13 +319,13 @@ final class AppController: ObservableObject {
 
     func toggleQuickSearch() {
         if let panel = quickPanel, panel.isVisible, !panel.closing { panel.dismiss(); return }
-        Jump.capture()
-        Tabs.load()
         // The intro comes first.
         guard Onboarding.completed else {
             showSearch()
             return
         }
+        Jump.capture()
+        Tabs.load()
         index.rescan(minInterval: 60)
         NameIndex.shared.refresh()
         if quickPanel == nil {

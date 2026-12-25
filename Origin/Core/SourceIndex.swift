@@ -70,6 +70,8 @@ final class SourceIndex: ObservableObject {
 
     /// Cheap to call often: ignored if a scan is running or one finished within `minInterval`.
     func rescan(force: Bool = false, minInterval: TimeInterval = 5) {
+        // Reading these folders raises macOS prompts, which wait for the intro's permissions page.
+        guard Onboarding.completed else { return }
         // A forced rescan (after trashing or moving files) must not be lost to one already running.
         if scanning { if force { rescanAgain = true }; return }
         guard force || Date().timeIntervalSince(lastScan) > minInterval else { return }
