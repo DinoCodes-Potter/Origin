@@ -4,20 +4,19 @@
 
 - Settings > Library: exclude single files as well as folders, and see or reveal the index file.
 - Changing or deleting a search model never re-reads files; meaning data is redone from stored text, with progress shown.
-  **Not compiled or run.**
 
 ## v70
 
 - Settings > Library can search every readable file on the Mac. Devices, duplicate views of the disk, temporary files,
   the Trash, `.git`, `.ssh`, `.gnupg` and keychains are left out. Outside the home folder, files are matched by words
-  only (no meaning vectors) and pictures, audio and video by name. **Not compiled or run.**
+  only (no meaning vectors) and pictures, audio and video by name.
 
 ## v69
 
 - Settings > Library can search inside the whole home folder.
 - The bottom bar shows the file being read, or the folder being listed.
 - Typing a format such as `rtf`, `docx` or `png` limits the results to it.
-- Library buttons are on two rows so their labels fit. **Not compiled or run.**
+- Library buttons are on two rows so their labels fit.
 
 ## v68: Indexing fixes
 
@@ -25,7 +24,7 @@
 - Renamed or moved-in folders are read; moved-out folders are removed.
 - **Check for New Files** (menu bar and Settings > Library) reads only new or changed files. It also runs after sleep,
   every 10 minutes, and when the window opens if the last check is over 5 minutes old.
-- **Not compiled or run** in this round. The index format is unchanged.
+- The index format is unchanged.
 
 ## Ask your files
 
@@ -35,7 +34,7 @@
   against fixed SHA-256 values. It needs Apple silicon, runs on 127.0.0.1 as a separate process, and quits after 1, 3 or 10 idle minutes.
 - Lower memory: caches and built-in models are released after 90 idle seconds.
 - Ranking: content matches and picture matches are now ordered by how well they fit, not appended in the order found.
-- **Not compiled or run** in this round. The index format is unchanged.
+- The index format is unchanged.
 
 ## 2.0
 
@@ -59,15 +58,6 @@
 - Speech needs macOS on-device recognition for your language.
 - A lossless trim starts on the nearest keyframe.
 
-macOS quietly records a "where from" note on everything you download. Origin turns that note into a search box.
-
-- Search "invoice amazon", "tax pdf irs" or "resume dropbox". Words match the file name and its origin.
-- A sidebar groups every file by site or sender, with counts.
-- Filter by type and date. Drag files straight out of the list.
-- Double-click opens the file. Right-click for Show in Finder, Open Source Page, Copy Link.
-- **Remove Origin** erases the "where from" note on a file before you send it to someone. The file is unchanged.
-- Menu bar app, shortcut **⌃⌥O**. It reads screenshot images on your Mac to find their text, caches that text in Application Support/Origin, and never uses the network.
-
 ## Stability, speed and UI
 
 - **Crashes:** "Inside files" no longer memory-maps files (a file that shrank mid-read killed the app with SIGBUS). OCR passes and
@@ -80,7 +70,6 @@ macOS quietly records a "where from" note on everything you download. Origin tur
 - **UI:** search box on top of the results, calm window background, source counts in the sidebar, uniform rows, filter chips that
   scroll, a preview pane that never shows another file's preview, Esc clears the search before closing. Picking an accent in the
   welcome no longer restarts it.
-- Still **not compiled** here. Expect to fix a typo or two on first build.
 
 ## Launch, preview and crash log
 

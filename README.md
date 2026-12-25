@@ -4,7 +4,9 @@
 
 # Origin
 
-**Find any file on your Mac by its name, by what’s inside it, or by where it came from.**
+## If you can describe it, Origin can find it.
+
+File search for macOS that understands names, contents, pictures and where a file came from.
 
 ![Platform](https://img.shields.io/badge/platform-macOS%2013%2B-black)
 ![Swift](https://img.shields.io/badge/Swift-SwiftUI-orange)
@@ -13,21 +15,38 @@
 
 </div>
 
-macOS quietly records a “where from” note on everything you download. Origin turns that note into a search box, then goes further and searches the contents of your files too.
+## Just describe it
+
+Forgot the file name? Say what you remember.
+
+| You remember | You type |
+| --- | --- |
+| What a photo shows | `a dog on a beach` |
+| What you were working on | `recall the python script where I tested the 33M parameter model` |
+| When you captured it | `recall the diagram from my Zoom call` |
+| Where it came from | `invoice amazon`, `resume dropbox` |
+
+`recall` starts a description search, and you can change the word in **Settings**. Finding files by what was on screen at the time, such as during a call, needs **Remember what I was doing** turned on.
 
 ## Features
 
 **Search**
-- By file name, source site or sender: `invoice amazon`, `tax pdf irs`, `resume dropbox`
+- By file name, source site or sender, using the "where from" note macOS records on downloads
 - Inside PDFs (scans included), photos, video frames, speech, documents and code
 - By meaning, with tolerance for typos
 - Jump straight to the match: the PDF page, the moment in a video, or the line of code
+
+**Quick search bar**
+- Apps, files, open browser tabs, app menus and System Settings
+- Calculator, saved snippets, web search and optional clipboard history
+- Optional terminal commands
 
 **Organize**
 - Sidebar grouped by site or sender, with type and date filters
 - Folder organizer with preview and undo
 - Duplicate and look-alike photo cleaner
 - Private Vault (AES-256, Touch ID)
+- Remove a file's "where from" note before sharing it
 
 **Create**
 - Video filmstrip, transcript and lossless trim
@@ -40,15 +59,17 @@ macOS quietly records a “where from” note on everything you download. Origin
 ## Quick start
 
 ```bash
-xcode-select --install   # once, if you don’t have the tools
+xcode-select --install   # once, if you don't have the tools
 ./build.sh install       # build, copy to /Applications, launch
 ```
 
 Then press **⌃⌥O** to open Origin. See [Building](docs/BUILDING.md) for Xcode and other options.
 
-## Search models
+## Models
 
-Choose the trade-off you want. Models are downloaded only when you pick one.
+Two picture-search models ship with the app, so describing a photo works without a download.
+
+Optional meaning-search models are downloaded only when you pick one:
 
 | Model | Size | Speed and accuracy | Languages |
 | --- | --- | --- | --- |
@@ -57,9 +78,18 @@ Choose the trade-off you want. Models are downloaded only when you pick one.
 | EmbeddingGemma 2 | 310 MB | Slower, better | Many |
 | Qwen3 0.6B | 639 MB | Slowest, most accurate | Many |
 
+"Ask your files" uses Qwen3.5 2B and needs Apple silicon.
+
 ## Privacy
 
-Indexing and search happen on your Mac. The network is used to fetch optional models, and for links you choose to open. Details in [Privacy](docs/PRIVACY.md).
+Indexing and search happen on your Mac. See [Privacy](docs/PRIVACY.md) for what is stored and when the network is used.
+
+## Limits
+
+- Describe pictures in English. The picture model looks at the centre square and can't count or recognise particular people.
+- Pictures inside the Apple Photos library are not indexed.
+- Meaning search works within one language: a query in one language does not find text written in another.
+- Speech search needs macOS on-device recognition for your language.
 
 ## Project layout
 
