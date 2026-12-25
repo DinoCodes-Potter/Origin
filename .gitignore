@@ -1,0 +1,20 @@
+# macOS
+.DS_Store
+
+# Build output
+build/
+DerivedData/
+.build/
+
+# Xcode user data
+xcuserdata/
+*.xcuserstate
+
+# Secrets: never commit signing or license keys
+*.pem
+*.p12
+*.mobileprovision
+.env
+
+# Python
+__pycache__/
