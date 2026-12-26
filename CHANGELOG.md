@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.1.2 (build 81), 26 December 2026
 
 - Model downloads for AI search now check for free disk space first.
 
