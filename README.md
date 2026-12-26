@@ -8,7 +8,7 @@
 ![Platform](https://img.shields.io/badge/platform-macOS%2013%2B-black)
 ![Swift](https://img.shields.io/badge/Swift-SwiftUI-orange)
 ![Privacy](https://img.shields.io/badge/search-on--device-green)
-![License](https://img.shields.io/badge/license-proprietary-lightgrey)
+![License](https://img.shields.io/badge/license-MIT-blue)
 
 **File search for macOS that understands names, contents, pictures and where a file came from.**
 
@@ -170,4 +170,4 @@ build.sh       command-line build
 
 ## License
 
-Copyright © 2026 Abhinav Sharma. All rights reserved. See [LICENSE](LICENSE).
+[MIT](LICENSE) © 2026 Abhinav Sharma. Third-party components keep their own licenses.
