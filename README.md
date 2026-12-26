@@ -165,6 +165,7 @@ build.sh       command-line build
 
 - [Building](docs/BUILDING.md)
 - [Privacy](docs/PRIVACY.md)
+- [Security policy](SECURITY.md)
 - [Changelog](CHANGELOG.md)
 - [Third-party notices](THIRD_PARTY_NOTICES.md)
 
