@@ -9,7 +9,7 @@ cd "$(dirname "$0")"
 
 APP_NAME="Origin"
 BUNDLE_ID="${BUNDLE_ID:-io.github.dinocodes-potter.Origin}"   # override: BUNDLE_ID=com.you.Origin ./build.sh
-VERSION="2.0.1"
+VERSION="2.0.2"
 MIN_MACOS="13.0"
 OUT="build"
 APP="$OUT/$APP_NAME.app"
@@ -42,7 +42,7 @@ sed -e "s/\$(DEVELOPMENT_LANGUAGE)/en/" \
     -e "s/\$(PRODUCT_NAME)/$APP_NAME/" \
     -e "s/\$(PRODUCT_BUNDLE_PACKAGE_TYPE)/APPL/" \
     -e "s/\$(MARKETING_VERSION)/$VERSION/" \
-    -e "s/\$(CURRENT_PROJECT_VERSION)/77/" \
+    -e "s/\$(CURRENT_PROJECT_VERSION)/78/" \
     -e "s/\$(MACOSX_DEPLOYMENT_TARGET)/$MIN_MACOS/" \
     "$APP_NAME/Resources/Info.plist" > "$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string AppIcon" "$APP/Contents/Info.plist"

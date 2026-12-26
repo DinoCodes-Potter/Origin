@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.0.2 (build 78), 26 December 2026
 
 - Press **/** in the Origin window to jump to the search box.
 
