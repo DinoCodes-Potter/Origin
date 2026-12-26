@@ -91,11 +91,13 @@ Two picture-search models ship with the app, so describing a photo works without
 | Picture search | [TinyCLIP ViT-61M/32](https://github.com/wkcn/TinyCLIP) | Microsoft | MIT | Included |
 | Meaning search: fastest, English | [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) | Sentence Transformers | Apache 2.0 | 25 MB |
 | Meaning search: fast, English | [bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5) | BAAI | MIT | 37 MB |
-| Meaning search: many languages | [EmbeddingGemma 2](https://huggingface.co/ggml-org/embeddinggemma-2-GGUF) | Google DeepMind | Apache 2.0 | 310 MB |
+| Text, picture and sound search, many languages | [EmbeddingGemma 2](https://huggingface.co/ggml-org/embeddinggemma-2-GGUF) | Google DeepMind | Apache 2.0 | 865 MB |
 | Meaning search: most accurate, many languages | [Qwen3-Embedding-0.6B](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B) | Qwen team, Alibaba | Apache 2.0 | 639 MB |
 | Ask your files (Apple silicon) | [Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B) | Qwen team, Alibaba | Apache 2.0 | 1.4 to 2.1 GB |
 
 Description search uses Apple's on-device model on macOS 26 or later. With a local [Ollama](https://ollama.com) server, it can also use [Qwen2.5 3B](https://huggingface.co/Qwen/Qwen2.5-3B), which has its own [Qwen Research license](https://huggingface.co/Qwen/Qwen2.5-3B/blob/main/LICENSE).
+
+With EmbeddingGemma 2 chosen, it handles meaning search for text, pictures, video frames and sound. Turn off **Use for AI search** to go back to Apple's models and TinyCLIP. Reading text in scans, speech transcription and description search stay with Apple's models.
 
 ## Credits
 

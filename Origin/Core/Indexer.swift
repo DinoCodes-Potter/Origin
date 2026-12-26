@@ -118,7 +118,10 @@ final class Indexer: ObservableObject {
             self?.checkIfStale()
             NameIndex.shared.refresh()
         }
-        DispatchQueue.global(qos: .utility).async { Library.shared.upgradeVectors() }
+        DispatchQueue.global(qos: .utility).async {
+            Library.shared.upgradeVectors()
+            DeepMedia.shared.catchUp()
+        }
     }
 
     func stop() {
@@ -298,6 +301,7 @@ final class Indexer: ObservableObject {
         }
         if nested { return }
         publish { $0.done = work.count }
+        DispatchQueue.global(qos: .utility).async { DeepMedia.shared.catchUp() }
         Sight.shared.rest()
         Memory.used()
     }

@@ -134,7 +134,13 @@ struct EmbedderSetup: View {
             }
         } else if embedder.installed.contains(embedder.choice) {
             HStack(spacing: 10) {
-                Label("In use", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                Toggle("Use for AI search", isOn: $embedder.on)
+                    .toggleStyle(.switch).controlSize(.mini)
+                    .help("Off: search goes back to Apple's built-in models. The download is kept.")
+                if embedder.choice == .gemma && !embedder.media {
+                    Button("Add Pictures and Sound (555 MB)") { embedder.install() }
+                        .disabled(assistant.downloading != nil)
+                }
                 Button("Delete This Download") { embedder.remove() }
             }
         } else {

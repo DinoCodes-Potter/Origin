@@ -9,6 +9,7 @@ enum ChunkKind: Int32 {
     case frame = 2  // locator: seconds into a video
     case speech = 3 // locator: seconds into a recording
     case label = 4  // what a picture shows; no locator
+    case heard = 5  // locator: seconds into a recording's sound
 }
 
 struct Chunk {
@@ -44,6 +45,7 @@ struct LibraryHit: Equatable {
         case .page: return "Page \(Int(locator) + 1)"
         case .frame: return "Seen at \(Self.clock(locator))"
         case .speech: return "Said at \(Self.clock(locator))"
+        case .heard: return "Heard at \(Self.clock(locator))"
         case .text: return locator > 0 ? "Line \(Int(locator))" : "Inside"
         case .label: return Extractor.sounds.contains((path as NSString).pathExtension.lowercased()) ? "Audio" : "Shows"
         }
@@ -212,6 +214,7 @@ final class Library {
     private static let sightWidth = 512
     private var sights: Sights?
     private var sightsStale = true
+    private var sightsDeep = false
     private var sightsLoaded = Date.distantPast
 
     private init() {
@@ -238,6 +241,12 @@ final class Library {
         CREATE TABLE IF NOT EXISTS sights(chunk INTEGER PRIMARY KEY, vec BLOB);
         CREATE TRIGGER IF NOT EXISTS chunks_unseen AFTER DELETE ON chunks BEGIN
             DELETE FROM sights WHERE chunk = old.id; END;
+        CREATE TABLE IF NOT EXISTS deep(chunk INTEGER PRIMARY KEY, vec BLOB);
+        CREATE TABLE IF NOT EXISTS deep_done(file INTEGER PRIMARY KEY);
+        CREATE TRIGGER IF NOT EXISTS chunks_shallow AFTER DELETE ON chunks BEGIN
+            DELETE FROM deep WHERE chunk = old.id; END;
+        CREATE TRIGGER IF NOT EXISTS files_shallow AFTER DELETE ON files BEGIN
+            DELETE FROM deep_done WHERE file = old.id; END;
         """)
         writer = db
         readLock.lock()
@@ -300,7 +309,7 @@ final class Library {
         }
         // The downloaded model takes over: every language if it knows many, otherwise English.
         let model = Embedder.active
-        let takes = made.indices.filter { made[$0].3 && (model.multilingual || made[$0].1 == "en") }
+        let takes = Embedder.ready ? made.indices.filter { made[$0].3 && (model.multilingual || made[$0].1 == "en") } : []
         for start in stride(from: 0, to: takes.count, by: 16) {
             let batch = Array(takes[start..<min(start + 16, takes.count)])
             guard let better = Embedder.shared.vectors(batch.map { made[$0].0.text }, model: model) else { break }
@@ -347,7 +356,7 @@ final class Library {
         var current = ""
         while true {
             Indexer.holdWhilePaused()
-            let apple = !Embedder.anyInstalled
+            let apple = Embedder.usesApple
             if !apple, !Embedder.ready { return }
             let model = Embedder.active
             let others = apple ? "v.lang LIKE ?"
@@ -381,10 +390,9 @@ final class Library {
             let languages = batch.map { !apple && model.multilingual ? "en" : Semantic.language(of: $0.1) }
             let mine = apple ? [] : batch.indices.filter { languages[$0] == "en" }
             var made: [(Int64, String, [Int8])] = []
-            var dropped: [Int64] = []
             if !mine.isEmpty {
                 guard let better = Embedder.shared.vectors(mine.map { batch[$0].1 }, model: model) else {
-                    if model != Embedder.active || !Embedder.anyInstalled { continue }
+                    if model != Embedder.active || Embedder.usesApple { continue }
                     return
                 }
                 made = zip(mine, better).map { (batch[$0].0, model.code, $1) }
@@ -392,8 +400,6 @@ final class Library {
             for i in batch.indices where apple || languages[i] != "en" {
                 if let vector = Semantic.shared.vector(batch[i].1, language: languages[i]) {
                     made.append((batch[i].0, languages[i], vector))
-                } else if apple {
-                    dropped.append(batch[i].0)
                 }
             }
             writeQueue.sync {
@@ -403,13 +409,72 @@ final class Library {
                     let blob = vector.withUnsafeBufferPointer { Data(buffer: $0) }
                     db.run("UPDATE vectors SET lang = ?, vec = ? WHERE chunk = ?", [language, blob, chunk])
                 }
-                for chunk in dropped { db.run("DELETE FROM vectors WHERE chunk = ?", [chunk]) }
                 db.exec("COMMIT")
             }
             last = end
             done += batch.count
             markStale()
         }
+    }
+
+    // MARK: EmbeddingGemma's pictures and sound
+
+    func deepPending(after id: Int64) -> [(id: Int64, path: String)] {
+        read({ db in
+            var out: [(id: Int64, path: String)] = []
+            db.run("SELECT id, path FROM files WHERE id > ? AND id NOT IN (SELECT file FROM deep_done) ORDER BY id LIMIT 200", [id]) { s in
+                out.append((sqlite3_column_int64(s, 0), Database.string(s, 1)))
+                return true
+            }
+            return out
+        }, [])
+    }
+
+    func addDeep(file: Int64, moments: [DeepMedia.Moment]) {
+        writeQueue.sync {
+            guard let db = writer else { return }
+            var exists = false
+            db.run("SELECT 1 FROM files WHERE id = ?", [file]) { _ in exists = true; return false }
+            guard exists else { return }  // Changed or removed while it was being read.
+            db.exec("BEGIN")
+            for moment in moments {
+                db.run("INSERT INTO chunks(file, kind, loc, body) VALUES (?, ?, ?, ?)",
+                       [file, Int64(moment.kind.rawValue), moment.time, ""])
+                let blob = moment.vector.withUnsafeBufferPointer { Data(buffer: $0) }
+                db.run("INSERT OR REPLACE INTO deep(chunk, vec) VALUES (?, ?)", [db.lastInsert, blob])
+            }
+            db.run("INSERT OR REPLACE INTO deep_done(file) VALUES (?)", [file])
+            db.exec("COMMIT")
+        }
+        if !moments.isEmpty { markStale() }
+    }
+
+    /// Pictures, frames and sounds that fit the phrase, as far as EmbeddingGemma can tell.
+    private func sensed(_ phrase: String) -> [(chunk: Int64, score: Double)] {
+        guard Embedder.deepReady, phrase.filter({ $0.isLetter }).count >= 3,
+              let asked = DeepMedia.shared.query(phrase) else { return [] }
+        func dot(_ a: [Int8], _ b: UnsafeRawBufferPointer) -> Double {
+            var sum: Int32 = 0
+            for k in 0..<a.count { sum &+= Int32(a[k]) &* Int32(Int8(bitPattern: b[k])) }
+            return Double(sum) / (127.0 * 127.0)
+        }
+        // Read row by row from disk, so nothing more is held in memory.
+        return read({ db in
+            var scored: [(chunk: Int64, score: Double)] = []
+            db.run("SELECT chunk, vec FROM deep") { row in
+                let count = Int(sqlite3_column_bytes(row, 1))
+                guard count == asked.query.count, let blob = sqlite3_column_blob(row, 1) else { return true }
+                let item = UnsafeRawBufferPointer(start: blob, count: count)
+                let usual = asked.baseline.reduce(0) { $0 + dot($1, item) } / Double(asked.baseline.count)
+                // Starting points, not tuned on real libraries.
+                let lead = dot(asked.query, item) - usual
+                if lead >= 0.05 { scored.append((sqlite3_column_int64(row, 0), lead)) }
+                return true
+            }
+            scored.sort { $0.score > $1.score }
+            guard let best = scored.first?.score else { return [] }
+            return Array(scored.prefix { $0.score >= best - 0.08 }.prefix(240))
+        }, [])
     }
 
     private func delete(_ path: String, in db: Database) {
@@ -634,7 +699,7 @@ final class Library {
 
         if alive() {
             // Pictures that fit the whole phrase, whatever their names or labels say.
-            let seen = viewed(phrase, alive: alive)
+            let seen = (viewed(phrase, alive: alive) + sensed(phrase)).sorted { $0.score > $1.score }
             let top = seen.first?.score ?? 0
             for match in seen {
                 guard var made = hit(chunk: match.chunk, score: match.score, semantic: true) else { continue }
@@ -690,7 +755,7 @@ final class Library {
                     return ids.count < 8
                 }
                 for id in ids {
-                    db.run("SELECT id FROM chunks WHERE file = ? AND kind != 4 ORDER BY id LIMIT 2", [id]) { s in
+                    db.run("SELECT id FROM chunks WHERE file = ? AND kind != 4 AND body != '' ORDER BY id LIMIT 2", [id]) { s in
                         score[sqlite3_column_int64(s, 0), default: 0] += 1 / 24.0
                         return true
                     }
@@ -766,8 +831,9 @@ final class Library {
     }
 
     private func loadSights() -> Sights {
+        let deep = Embedder.deepReady
         readLock.lock()
-        if let current = sights, !sightsStale || Date().timeIntervalSince(sightsLoaded) < 30 {
+        if let current = sights, sightsDeep == deep, !sightsStale || Date().timeIntervalSince(sightsLoaded) < 30 {
             readLock.unlock()
             return current
         }
@@ -781,7 +847,8 @@ final class Library {
                 s.data.reserveCapacity(count * Self.sightWidth)
                 return false
             }
-            db.run("SELECT chunk, vec FROM sights") { row in
+            let rest = deep ? " WHERE chunk NOT IN (SELECT c.id FROM chunks c WHERE c.file IN (SELECT x.file FROM chunks x JOIN deep d ON d.chunk = x.id))" : ""
+            db.run("SELECT chunk, vec FROM sights" + rest) { row in
                 guard Int(sqlite3_column_bytes(row, 1)) == Self.sightWidth, let blob = sqlite3_column_blob(row, 1) else { return true }
                 s.ids.append(sqlite3_column_int64(row, 0))
                 s.data.append(contentsOf: UnsafeBufferPointer(start: blob.assumingMemoryBound(to: Int8.self), count: Self.sightWidth))
@@ -792,6 +859,7 @@ final class Library {
         readLock.lock()
         sights = fresh
         sightsStale = false
+        sightsDeep = deep
         sightsLoaded = Date()
         readLock.unlock()
         return fresh

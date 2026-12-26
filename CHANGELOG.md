@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- EmbeddingGemma 2 can now search pictures, video frames and sound, after a 555 MB addition to its download.
+- A **Use for AI search** switch goes back to Apple's models and keeps the download.
+
 ## 2.0.2 (build 78), 26 December 2026
 
 - Press **/** in the Origin window to jump to the search box.

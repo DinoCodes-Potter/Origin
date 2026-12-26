@@ -36,7 +36,7 @@ enum MatchViewer {
         } else if Extractor.videos.contains(ext) || Extractor.sounds.contains(ext) {
             let playing = AVPlayer(url: url)
             player = playing
-            let start = (hit?.kind == .frame || hit?.kind == .speech) ? hit?.locator ?? 0 : 0
+            let start = (hit?.kind == .frame || hit?.kind == .speech || hit?.kind == .heard) ? hit?.locator ?? 0 : 0
             view = AnyView(MediaMatch(url: url, player: playing, start: start, words: words, video: Extractor.videos.contains(ext)))
         } else if Extractor.images.contains(ext) {
             view = AnyView(ImageMatch(url: url, words: words))
@@ -131,7 +131,7 @@ private final class MediaState: ObservableObject {
         DispatchQueue.global(qos: .userInitiated).async {
             let asset = AVURLAsset(url: url)
             let length = CMTimeGetSeconds(blocking { try await asset.load(.duration) } ?? .zero)
-            let all = Library.shared.chunks(of: url.path).filter { $0.kind == .frame || $0.kind == .speech }
+            let all = Library.shared.chunks(of: url.path).filter { ($0.kind == .frame || $0.kind == .speech) && !$0.text.isEmpty }
             DispatchQueue.main.async {
                 self.moments = all
                 self.end = length.isFinite ? min(length, self.start + 10) : self.start + 10
