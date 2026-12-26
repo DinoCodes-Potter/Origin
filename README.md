@@ -4,7 +4,7 @@
 
 <br>
 
-![Version](https://img.shields.io/badge/version-2.1.0-7c6cf0)
+![Version](https://img.shields.io/badge/version-2.1.1-7c6cf0)
 ![Platform](https://img.shields.io/badge/platform-macOS%2013%2B-black)
 ![Swift](https://img.shields.io/badge/Swift-SwiftUI-orange)
 ![Privacy](https://img.shields.io/badge/search-on--device-green)
@@ -103,6 +103,7 @@ With EmbeddingGemma 2 chosen, it handles meaning search for text, pictures, vide
 
 - [llama.cpp](https://github.com/ggml-org/llama.cpp) runs the downloaded models.
 - GGUF conversions by [ggml-org](https://huggingface.co/ggml-org), [second-state](https://huggingface.co/second-state), [CompendiumLabs](https://huggingface.co/CompendiumLabs), [bartowski](https://huggingface.co/bartowski) and the Qwen team.
+- EmbeddingGemma's image sizing and media sampling are adapted from [DigUp](https://github.com/ARahim3/digup) by Abdur Rahim (MIT).
 - The picture tokenizer vocabulary comes from [OpenAI CLIP](https://github.com/openai/CLIP).
 - The TinyCLIP weights were trained on [LAION-400M](https://laion.ai/blog/laion-400-open-dataset/).
 

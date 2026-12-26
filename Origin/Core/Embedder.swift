@@ -81,7 +81,9 @@ enum EmbeddingModel: String, CaseIterable, Identifiable {
     }
     var documentPrefix: String { self == .gemma ? "title: none | text: " : "" }
     /// The weakest likeness worth showing. Starting points, not tuned on real libraries.
-    var floor: Double { self == .minilm ? 0.25 : self == .bge ? 0.55 : self == .gemma ? 0.3 : 0.35 }
+    /// EmbeddingGemma's is not used on the likeness itself: almost any two texts reach 0.6 with it, so it is
+    /// how far a match beats `DeepMedia`'s neutral sentences that counts.
+    var floor: Double { self == .minilm ? 0.25 : self == .bge ? 0.55 : self == .gemma ? 0.02 : 0.35 }
 }
 
 /// Optional models that search by meaning.
@@ -286,8 +288,9 @@ final class Embedder: ObservableObject {
     func vectors(_ texts: [String], model: EmbeddingModel, asQuery: Bool = false) -> [[Int8]]? {
         guard !Thread.isMainThread, !texts.isEmpty, model == Self.active, Self.ready else { return nil }
         let prefix = asQuery ? model.queryPrefix : model.documentPrefix
-        // Kept short enough for the smallest model.
-        return send(texts.map { prefix + String($0.prefix(600)) }, model: model)
+        // Kept short enough for the smallest model. EmbeddingGemma has room for a whole piece.
+        let room = model == .gemma ? 4000 : 600
+        return send(texts.map { prefix + String($0.prefix(room)) }, model: model)
     }
 
     /// One picture, as JPEG, in the same space as text.
@@ -357,7 +360,9 @@ final class Embedder: ObservableObject {
         key = UUID().uuidString
         let made = Process()
         made.executableURL = URL(fileURLWithPath: "/bin/sh")
-        let projector = model == .gemma && Self.hasMedia ? ["--mmproj", Self.mediaPath.path] : []
+        // Pictures are sized before they are sent (`DeepMedia.sized`), so the server takes them as they are.
+        let projector = model == .gemma && Self.hasMedia
+            ? ["--mmproj", Self.mediaPath.path, "--image-min-tokens", "1", "--image-max-tokens", "1120"] : []
         made.arguments = ["-c", Assistant.guardScript, server.path, "-m", Self.path(model).path,
                           "--host", "127.0.0.1", "--port", "\(port)", "--api-key", key,
                           "--embedding", "--pooling", model.pooling,
@@ -391,6 +396,13 @@ final class DeepMedia {
         let vector: [Int8]
     }
 
+    /// Image budgets, frame and sound sampling follow DigUp (MIT, github.com/ARahim3/digup).
+    /// Raise `recipe` when a change here should make files be read again.
+    private static let recipe = 2
+    private static let photoTokens = 280, screenshotTokens = 280, frameTokens = 70
+    private static let frameEvery = 3.0, mostFrames = 300
+    private static let window = 30.0, hop = 25.0, longestSound = 3600.0
+
     /// Sentences that describe nothing in particular. A match must beat these.
     private static let neutral = ["a photo", "an image", "a document", "a screenshot", "a sound", "a recording", "something", "text"]
     private let running = NSLock()
@@ -399,7 +411,8 @@ final class DeepMedia {
 
     /// The query and the neutral sentences as vectors. Call off the main thread.
     func query(_ words: String) -> (query: [Int8], baseline: [[Int8]])? {
-        guard Embedder.deepReady, let asked = Embedder.shared.query(words, model: .gemma) else { return nil }
+        guard Embedder.ready, Embedder.active == .gemma,
+              let asked = Embedder.shared.query(words, model: .gemma) else { return nil }
         cache.lock(); defer { cache.unlock() }
         if baseline.isEmpty { baseline = Embedder.shared.vectors(Self.neutral, model: .gemma, asQuery: true) ?? [] }
         return baseline.isEmpty ? nil : (asked, baseline)
@@ -410,6 +423,11 @@ final class DeepMedia {
         defer {
             running.unlock()
             Embedder.shared.report(nil)
+        }
+        // Pictures and sound read the old way are read once more.
+        if UserDefaults.standard.integer(forKey: "deepRecipe") < Self.recipe {
+            Library.shared.clearDeep()
+            UserDefaults.standard.set(Self.recipe, forKey: "deepRecipe")
         }
         var last: Int64 = 0
         while Embedder.deepReady {
@@ -446,8 +464,10 @@ final class DeepMedia {
         Embedder.shared.report("EmbeddingGemma is reading \(url.lastPathComponent)")
         var out: [Moment] = []
         if image {
-            guard Extractor.looksAtPictures, Sight.enabled, let picture = Extractor.thumbnail(url, maxSide: 768),
-                  let data = Self.jpeg(picture) else { return [] }
+            let screenshot = url.lastPathComponent.lowercased().hasPrefix("screen") || ext == "png"
+            let tokens = screenshot ? Self.screenshotTokens : Self.photoTokens
+            guard Extractor.looksAtPictures, Sight.enabled, let picture = Extractor.thumbnail(url, maxSide: 2048),
+                  let fitted = Self.sized(picture, tokens: tokens), let data = Self.jpeg(fitted) else { return [] }
             guard let vector = Embedder.shared.vector(picture: data) else { return nil }
             return [Moment(kind: .label, time: 0, vector: vector)]
         }
@@ -457,15 +477,19 @@ final class DeepMedia {
         if video, Extractor.looksAtPictures, Sight.enabled {
             let generator = AVAssetImageGenerator(asset: asset)
             generator.appliesPreferredTrackTransform = true
-            generator.maximumSize = CGSize(width: 768, height: 768)
-            // A frame every 10 seconds, and never more than 40 from one video.
-            let step = max(10, length / 40)
-            var time = min(1, length / 2)
+            generator.maximumSize = CGSize(width: 1024, height: 1024)
+            // A frame every few seconds. One that looks like the last one kept is skipped.
+            let step = max(Self.frameEvery, length / Double(Self.mostFrames))
+            var time = min(0.5, length / 2)
+            var last: UInt64?
             while time < length {
                 let ok = autoreleasepool { () -> Bool in
-                    guard let frame = try? generator.copyCGImage(at: CMTime(seconds: time, preferredTimescale: 600), actualTime: nil),
-                          let data = Self.jpeg(frame) else { return true }
+                    guard let frame = try? generator.copyCGImage(at: CMTime(seconds: time, preferredTimescale: 600), actualTime: nil) else { return true }
+                    let look = Self.hash(frame)
+                    if let last, (look ^ last).nonzeroBitCount <= 4 { return true }
+                    guard let fitted = Self.sized(frame, tokens: Self.frameTokens), let data = Self.jpeg(fitted) else { return true }
                     guard let vector = Embedder.shared.vector(picture: data) else { return false }
+                    last = look
                     out.append(Moment(kind: .frame, time: time, vector: vector))
                     return true
                 }
@@ -473,16 +497,50 @@ final class DeepMedia {
                 time += step
             }
         }
-        // Sound in 30-second pieces, up to half an hour.
+        // Sound in 30-second pieces that overlap, so words cut by one edge are whole in the next.
         var start = 0.0
-        while start < min(length, 1800) {
-            if let wav = Self.wav(asset, from: start, seconds: 30) {
+        while start < min(length, Self.longestSound) {
+            // What is left is already inside the piece before.
+            if start > 0, length - start <= Self.window - Self.hop + 2 { break }
+            if let wav = Self.wav(asset, from: start, seconds: Self.window) {
                 guard let vector = Embedder.shared.vector(sound: wav) else { return nil }
                 out.append(Moment(kind: .heard, time: start, vector: vector))
             }
-            start += 30
+            start += Self.hop
         }
         return out
+    }
+
+    /// The size the model was trained on: it fills the token budget, and each side is a multiple of 48.
+    private static func sized(_ image: CGImage, tokens: Int) -> CGImage? {
+        let width = Double(image.width), height = Double(image.height)
+        guard width > 0, height > 0 else { return nil }
+        let factor = (Double(tokens * 9 * 16 * 16) / (width * height)).squareRoot()
+        let wide = max(48, min(tokens * 48, Int(factor * width / 48) * 48))
+        let high = max(48, min(tokens * 48, Int(factor * height / 48) * 48))
+        guard let context = CGContext(data: nil, width: wide, height: high, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        // Clear parts of a picture read as white, not black.
+        context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: wide, height: high))
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: wide, height: high))
+        return context.makeImage()
+    }
+
+    /// 64 bits that stay nearly the same while the picture does: which of 8×8 squares are brighter than average.
+    private static func hash(_ image: CGImage) -> UInt64 {
+        var pixels = [UInt8](repeating: 0, count: 64)
+        pixels.withUnsafeMutableBytes { raw in
+            guard let context = CGContext(data: raw.baseAddress, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 8,
+                                          space: CGColorSpaceCreateDeviceGray(),
+                                          bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return }
+            context.interpolationQuality = .low
+            context.draw(image, in: CGRect(x: 0, y: 0, width: 8, height: 8))
+        }
+        let mean = pixels.reduce(0) { $0 + Int($1) } / 64
+        return pixels.enumerated().reduce(0) { Int($1.element) > mean ? $0 | 1 << UInt64($1.offset) : $0 }
     }
 
     private static func jpeg(_ image: CGImage) -> Data? {
@@ -513,8 +571,12 @@ final class DeepMedia {
             pcm.append(piece)
         }
         reader.cancelReading()
-        // At least half a second, and not silent.
-        let loud = pcm.withUnsafeBytes { raw in raw.bindMemory(to: Int16.self).contains { abs(Int($0)) > 500 } }
+        // At least half a second, and not near silence (about -50 dB).
+        let loud = pcm.withUnsafeBytes { raw -> Bool in
+            let samples = raw.bindMemory(to: Int16.self)
+            let power = samples.reduce(0.0) { $0 + pow(Double($1) / 32768, 2) }
+            return power / Double(max(samples.count, 1)) > 0.003 * 0.003
+        }
         guard pcm.count >= 16000, loud else { return nil }
         func number<T: FixedWidthInteger>(_ value: T) -> Data { withUnsafeBytes(of: value.littleEndian) { Data($0) } }
         var file = Data("RIFF".utf8) + number(UInt32(36 + pcm.count)) + Data("WAVEfmt ".utf8)

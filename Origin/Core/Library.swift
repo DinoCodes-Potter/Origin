@@ -430,6 +430,15 @@ final class Library {
         }, [])
     }
 
+    /// Forgets what was seen and heard, so it can be done again.
+    func clearDeep() {
+        writeQueue.sync {
+            guard let db = writer else { return }
+            db.exec("BEGIN; DELETE FROM chunks WHERE id IN (SELECT chunk FROM deep); DELETE FROM deep; DELETE FROM deep_done; COMMIT;")
+        }
+        markStale()
+    }
+
     func addDeep(file: Int64, moments: [DeepMedia.Moment]) {
         writeQueue.sync {
             guard let db = writer else { return }
@@ -466,14 +475,14 @@ final class Library {
                 guard count == asked.query.count, let blob = sqlite3_column_blob(row, 1) else { return true }
                 let item = UnsafeRawBufferPointer(start: blob, count: count)
                 let usual = asked.baseline.reduce(0) { $0 + dot($1, item) } / Double(asked.baseline.count)
-                // Starting points, not tuned on real libraries.
+                // Set from a small test of photos, screenshots and speech, not from real libraries.
                 let lead = dot(asked.query, item) - usual
-                if lead >= 0.05 { scored.append((sqlite3_column_int64(row, 0), lead)) }
+                if lead >= 0.035 { scored.append((sqlite3_column_int64(row, 0), lead)) }
                 return true
             }
             scored.sort { $0.score > $1.score }
             guard let best = scored.first?.score else { return [] }
-            return Array(scored.prefix { $0.score >= best - 0.08 }.prefix(240))
+            return Array(scored.prefix { $0.score >= best - 0.1 }.prefix(240))
         }, [])
     }
 
@@ -905,7 +914,9 @@ final class Library {
             small = UInt8(i)
             queries[UInt8(i)] = v
         }
-        var scored: [(chunk: Int64, score: Double)] = []
+        // EmbeddingGemma gives any two texts a high likeness, so a match has to beat sentences that say nothing.
+        let usual = model == .gemma && small != nil ? DeepMedia.shared.query(query)?.baseline ?? [] : []
+        var scored: [(chunk: Int64, score: Double, order: Double)] = []
         for i in all.ids.indices {
             if i % 4096 == 0, !alive() { return [] }
             guard let q = queries[all.languages[i]], q.count == all.width[i] else { continue }
@@ -913,9 +924,24 @@ final class Library {
             let start = all.start[i]
             for k in 0..<q.count { dot &+= Int32(q[k]) &* Int32(all.data[start + k]) }
             let cosine = Double(dot) / (127.0 * 127.0)
-            if cosine >= (all.languages[i] == small ? model.floor : 0.45) { scored.append((all.ids[i], cosine)) }
+            var order = cosine
+            if all.languages[i] == small, !usual.isEmpty {
+                let neutral = usual.reduce(0.0) { sum, other in
+                    var dot: Int32 = 0
+                    for k in 0..<other.count { dot &+= Int32(other[k]) &* Int32(all.data[start + k]) }
+                    return sum + Double(dot) / (127.0 * 127.0)
+                }
+                order = cosine - neutral / Double(usual.count)
+                if order < model.floor { continue }
+            } else if cosine < (all.languages[i] == small ? model.floor : 0.45) {
+                continue
+            }
+            scored.append((all.ids[i], cosine, order))
         }
-        return Array(scored.sorted { $0.score > $1.score }.prefix(40))
+        scored.sort { $0.order > $1.order }
+        // Far weaker than the best one is noise.
+        if !usual.isEmpty, let best = scored.first?.order { scored.removeAll { $0.order < best - 0.1 } }
+        return scored.prefix(40).map { ($0.chunk, $0.score) }
     }
 }
 
