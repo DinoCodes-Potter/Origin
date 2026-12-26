@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/banner.svg" width="100%" alt="Origin. If you can describe it, Origin can find it.">
+<img src="docs/banner.svg" width="90%" alt="Origin. If you can describe it, Origin can find it.">
 
 <br>
 
@@ -12,9 +12,30 @@
 
 **File search for macOS that understands names, contents, pictures and where a file came from.**
 
-[Download](../../releases/latest) · [Features](#features) · [Privacy](docs/PRIVACY.md) · [Changelog](CHANGELOG.md)
+[Download](../../releases/latest) · [Permissions](#what-origin-asks-for) · [Features](#features) · [Privacy](docs/PRIVACY.md) · [Changelog](CHANGELOG.md)
+
+<br>
+
+<img src="docs/screenshots/search.png" width="100%" alt="Origin's search window: files listed by where they came from, with a preview on the right. Website names are blurred.">
 
 </div>
+
+## What Origin asks for
+
+Origin is a file search app, so it needs to see your files. Nothing below uploads them, and you can change any answer in **System Settings > Privacy & Security**.
+
+| Permission | What it is used for | If you say no |
+| --- | --- | --- |
+| **Desktop, Documents, Downloads** | Listing and reading files to index them, including where each was downloaded from | Files in a refused folder are not found |
+| **Removable volumes** (only for drives you add) | Indexing those drives | The drive is not searched |
+| **Full Disk Access** (recommended, optional) | Searching folders macOS otherwise protects | Only some files can be found |
+| **Accessibility** (optional) | Searching the front app's menus, and reading window titles for **Remember what I was doing** | No menu search, and no window titles |
+| **Speech Recognition** (optional) | Transcribing audio and video on your Mac | Spoken words are not searchable through Apple's recognizer |
+| **Automation** (optional) | Reading the titles of open browser tabs | Tabs do not appear in search |
+
+Origin uses the network to download the optional models (from Hugging Face) and the program that runs them (from GitHub), and to open a web search when you choose one. Terminal commands, if you enable them, can use the internet like any command you run. More in [Privacy](docs/PRIVACY.md).
+
+The app is not notarized by Apple, so macOS warns you on first launch. If that is not enough for you, [build it from source](docs/BUILDING.md).
 
 ## Just describe it
 
@@ -68,6 +89,12 @@ flowchart LR
 
 **Ask your files** (optional)
 - A local model answers questions from your indexed text and lists the files it read
+
+## Make it yours
+
+Twelve themes, with your own accent and background colors.
+
+<div align="center"><img src="docs/screenshots/themes.png" width="70%" alt="Appearance settings showing twelve themes."></div>
 
 ## Install
 
