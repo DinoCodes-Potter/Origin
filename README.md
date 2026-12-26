@@ -16,7 +16,7 @@
 
 <br>
 
-<img src="docs/screenshots/search.png" width="100%" alt="Origin's search window: files listed by where they came from, with a preview on the right. Website names are blurred.">
+<img src="docs/screenshots/search.png" width="100%" alt="Origin's search window: files listed by where they came from, with a preview on the right.">
 
 </div>
 
