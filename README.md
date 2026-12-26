@@ -84,18 +84,27 @@ Then press **⌃⌥O** to open Origin. See [Building](docs/BUILDING.md) for Xcod
 
 ## Models
 
-Two picture-search models ship with the app, so describing a photo works without a download.
+Two picture-search models ship with the app, so describing a photo works without a download. Optional models are downloaded only when you pick one.
 
-Optional meaning-search models are downloaded only when you pick one:
+| Used for | Model | By | License | Download |
+| --- | --- | --- | --- | --- |
+| Picture search | [TinyCLIP ViT-61M/32](https://github.com/wkcn/TinyCLIP) | Microsoft | MIT | Included |
+| Meaning search: fastest, English | [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) | Sentence Transformers | Apache 2.0 | 25 MB |
+| Meaning search: fast, English | [bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5) | BAAI | MIT | 37 MB |
+| Meaning search: many languages | [EmbeddingGemma 2](https://huggingface.co/ggml-org/embeddinggemma-2-GGUF) | Google DeepMind | Apache 2.0 | 310 MB |
+| Meaning search: most accurate, many languages | [Qwen3-Embedding-0.6B](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B) | Qwen team, Alibaba | Apache 2.0 | 639 MB |
+| Ask your files (Apple silicon) | [Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B) | Qwen team, Alibaba | Apache 2.0 | 1.4 to 2.1 GB |
 
-| Model | Size | Speed and accuracy | Languages |
-| --- | --- | --- | --- |
-| MiniLM L6 | 25 MB | Fastest, least accurate | English |
-| BGE Small | 37 MB | Fast, good | English |
-| EmbeddingGemma 2 | 310 MB | Slower, better | Many |
-| Qwen3 0.6B | 639 MB | Slowest, most accurate | Many |
+Description search uses Apple's on-device model on macOS 26 or later. With a local [Ollama](https://ollama.com) server, it can also use [Qwen2.5 3B](https://huggingface.co/Qwen/Qwen2.5-3B), which has its own [Qwen Research license](https://huggingface.co/Qwen/Qwen2.5-3B/blob/main/LICENSE).
 
-"Ask your files" uses Qwen3.5 2B and needs Apple silicon.
+## Credits
+
+- [llama.cpp](https://github.com/ggml-org/llama.cpp) runs the downloaded models.
+- GGUF conversions by [ggml-org](https://huggingface.co/ggml-org), [second-state](https://huggingface.co/second-state), [CompendiumLabs](https://huggingface.co/CompendiumLabs), [bartowski](https://huggingface.co/bartowski) and the Qwen team.
+- The picture tokenizer vocabulary comes from [OpenAI CLIP](https://github.com/openai/CLIP).
+- The TinyCLIP weights were trained on [LAION-400M](https://laion.ai/blog/laion-400-open-dataset/).
+
+Full license texts are in [Third-party notices](THIRD_PARTY_NOTICES.md).
 
 ## Privacy
 

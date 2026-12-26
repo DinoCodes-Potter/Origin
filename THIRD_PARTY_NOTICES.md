@@ -67,4 +67,4 @@ SOFTWARE.
 
 ## Downloaded on demand
 
-These are not part of this repository. Each is covered by its own license, which you should review before distributing the app: llama.cpp, all-MiniLM-L6-v2, bge-small-en-v1.5, EmbeddingGemma, Qwen3 Embedding and Qwen3.5.
+These are not part of this repository. Each is covered by its own license, listed in the [README](README.md#models). Review them before distributing the app.
