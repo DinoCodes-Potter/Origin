@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Press **/** in the Origin window to jump to the search box.
+
 ## 2.0.1 (build 77), 25 December 2026
 
 - Folder and speech permission prompts now appear on the intro's permissions page instead of at launch.

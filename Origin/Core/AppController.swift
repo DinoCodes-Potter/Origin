@@ -111,6 +111,14 @@ final class AppController: ObservableObject {
             // After arrowing to a file, space previews it, as in Finder. While typing, it is a space.
             let arrowed = self.browsing
             self.browsing = false
+            // "/" jumps to the search box. While typing there, it is an ordinary slash.
+            if event.charactersIgnoringModifiers == "/", event.modifierFlags.intersection([.command, .option, .control]).isEmpty,
+               arrowed || !(window.firstResponder is NSTextView) {
+                NotificationCenter.default.post(name: .originFocusSearch, object: nil)
+                // If the box already has the cursor, select its text so typing starts a new search.
+                (window.firstResponder as? NSTextView)?.selectAll(nil)
+                return nil
+            }
             switch Int(event.keyCode) {
             case kVK_Space where (arrowed || self.searchModel.query.isEmpty || !(window.firstResponder is NSTextView))
                 && !self.searchModel.selectedRecords.isEmpty
