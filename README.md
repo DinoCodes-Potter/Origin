@@ -142,10 +142,14 @@ Indexing and search happen on your Mac. See [Privacy](docs/PRIVACY.md) for what 
 
 ## Limits
 
-- Describe pictures in English. The picture model looks at the centre square and can't count or recognise particular people.
+- With Apple's models, describe pictures in English. The built-in picture model looks at the centre square and can't count or recognise particular people.
 - Pictures inside the Apple Photos library are not indexed.
-- Meaning search works within one language: a query in one language does not find text written in another.
+- With Apple's models and the two English-only models, meaning search does not cross languages. EmbeddingGemma 2 and Qwen3 are multilingual.
 - Speech search needs macOS on-device recognition for your language.
+
+## Found a problem?
+
+[Open an issue](../../issues) with your macOS version and what you did. If Origin crashed, attach `~/Library/Application Support/Origin/crash.log` after checking it for anything private.
 
 ## Project layout
 

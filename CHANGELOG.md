@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Model downloads for AI search now check for free disk space first.
+
 ## 2.1.1 (build 80), 26 December 2026
 
 - EmbeddingGemma 2 searches no longer list almost everything: a match now has to stand out.

@@ -163,6 +163,13 @@ final class Embedder: ObservableObject {
         guard Assistant.supported, progress == nil, Assistant.shared.downloading == nil else { return }
         problem = nil
         try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
+        // Say so before downloading, not after filling the disk. The largest choice is under 1 GB.
+        let free = (try? Self.folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?
+            .volumeAvailableCapacityForImportantUsage ?? Int64.max
+        guard free > 2_000_000_000 else {
+            problem = "Free up some space first. This needs about 2 GB free."
+            return
+        }
         downloading = choice
         progress = 0
         next()

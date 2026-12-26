@@ -12,7 +12,7 @@ Needs only Apple’s Command Line Tools (`xcode-select --install`).
 
 Set your own bundle identifier with `BUNDLE_ID=com.you.Origin ./build.sh`.
 
-The app is signed ad hoc, which is fine on the Mac that built it. On another Mac, right-click and choose **Open** the first time.
+The app is signed ad hoc, which is fine on the Mac that built it. On another Mac, macOS blocks the first launch: open **System Settings > Privacy & Security** and choose **Open Anyway**.
 
 ## Xcode
 
