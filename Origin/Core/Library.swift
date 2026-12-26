@@ -341,6 +341,10 @@ final class Library {
 
     private let upgrading = NSLock()
 
+    private func forgetVectors() {
+        readLock.lock(); vectors = nil; readLock.unlock()
+    }
+
     /// Redoes stored vectors with the model in use, from the stored text. No file is read again,
     /// Brings stored meaning data in line with the model in use (Apple's, if none is downloaded).
     /// It works from the stored text, so no file is read again.
@@ -349,7 +353,10 @@ final class Library {
         defer {
             upgrading.unlock()
             Embedder.shared.report(nil)
+            // Searches see the new vectors at once, not after the usual half minute.
+            forgetVectors()
         }
+        forgetVectors()
         var last: Int64 = 0
         var done = 0
         var total = 0
@@ -925,6 +932,8 @@ final class Library {
             for k in 0..<q.count { dot &+= Int32(q[k]) &* Int32(all.data[start + k]) }
             let cosine = Double(dot) / (127.0 * 127.0)
             var order = cosine
+            // Without its neutral sentences EmbeddingGemma's likeness can't be judged.
+            if all.languages[i] == small, model == .gemma, usual.isEmpty { continue }
             if all.languages[i] == small, !usual.isEmpty {
                 let neutral = usual.reduce(0.0) { sum, other in
                     var dot: Int32 = 0

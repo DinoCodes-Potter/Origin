@@ -262,9 +262,16 @@ final class Embedder: ObservableObject {
     private var failed = Date.distantPast
     private var lastQuery: (model: EmbeddingModel, text: String, vector: [Int8])?
     private var running: EmbeddingModel?
+    /// How often the model has been stopped: a request cut off that way says nothing about the file.
+    private var stops = 0
+    var stopCount: Int {
+        state.lock(); defer { state.unlock() }
+        return stops
+    }
 
     func stop() {
         state.lock(); defer { state.unlock() }
+        stops += 1
         idle?.cancel()
         process?.terminate()
         process = nil
@@ -277,6 +284,8 @@ final class Embedder: ObservableObject {
     }
 
     func query(_ text: String, model: EmbeddingModel) -> [Int8]? {
+        // Switched off means off, even for a search asked a moment ago.
+        guard Self.ready else { return nil }
         work.lock(); let known = lastQuery; work.unlock()
         if let known, known.model == model, known.text == text { return known.vector }
         guard let made = vectors([text], model: model, asQuery: true)?.first else { return nil }
@@ -358,6 +367,7 @@ final class Embedder: ObservableObject {
         guard Date().timeIntervalSince(failed) > 60, let server = Assistant.server(), let free = Assistant.freePort() else { return false }
         port = free
         key = UUID().uuidString
+        let stoppedBefore = stopCount
         let made = Process()
         made.executableURL = URL(fileURLWithPath: "/bin/sh")
         // Pictures are sized before they are sent (`DeepMedia.sized`), so the server takes them as they are.
@@ -380,7 +390,8 @@ final class Embedder: ObservableObject {
             Thread.sleep(forTimeInterval: 0.05)
         }
         made.terminate()
-        failed = Date()
+        // Stopped by the switch while loading is not a failure to start.
+        if stopCount == stoppedBefore { failed = Date() }
         return false
     }
 }
@@ -420,9 +431,14 @@ final class DeepMedia {
 
     func catchUp() {
         guard Indexer.on, Onboarding.completed, Embedder.deepReady, running.try() else { return }
+        let began = Embedder.shared.stopCount
         defer {
             running.unlock()
             Embedder.shared.report(nil)
+            // The switch was flipped during this pass: go round again for anything it cut off.
+            if Embedder.shared.stopCount != began {
+                DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 5) { self.catchUp() }
+            }
         }
         // Pictures and sound read the old way are read once more.
         if UserDefaults.standard.integer(forKey: "deepRecipe") < Self.recipe {
@@ -439,12 +455,13 @@ final class DeepMedia {
                     Thread.sleep(forTimeInterval: 5)
                 }
                 guard Embedder.deepReady else { return }
+                let stopped = Embedder.shared.stopCount
                 let done = autoreleasepool { () -> Bool in
                     guard let moments = read(URL(fileURLWithPath: file.path)) else { return false }
                     Library.shared.addDeep(file: file.id, moments: moments)
                     return true
                 }
-                if !done {
+                if !done, Embedder.shared.stopCount == stopped {
                     // If the model still answers, the file is the problem: leave it. If not, stop for now.
                     guard Embedder.shared.vectors(["ok"], model: .gemma) != nil else { return }
                     Library.shared.addDeep(file: file.id, moments: [])

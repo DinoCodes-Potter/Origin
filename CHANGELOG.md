@@ -4,6 +4,7 @@
 
 - EmbeddingGemma 2 searches no longer list almost everything: a match now has to stand out.
 - Videos are sampled every 3 seconds (repeated shots skipped) and sound in overlapping pieces, so moments are found more reliably. Pictures, frames and recordings are read once more after updating.
+- Switching between Apple's models and EmbeddingGemma takes effect straight away, and flipping the switch while media is being read no longer leaves files out.
 - Image sizing and media sampling are adapted from [DigUp](https://github.com/ARahim3/digup).
 
 ## 2.1.0 (build 79), 26 December 2026

@@ -2,6 +2,7 @@
 
 ### Fixed
 - EmbeddingGemma 2 searches no longer list almost everything.
+- Switching between Apple's models and EmbeddingGemma takes effect straight away, even while files are being read.
 
 ### Improved
 - Better matching of video moments and recordings. Pictures, frames and recordings are read once more after updating, which can make your Mac warm.
