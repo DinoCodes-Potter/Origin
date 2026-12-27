@@ -1,0 +1,96 @@
+import CryptoKit
+import Foundation
+
+var failed = 0
+func check(_ what: String, _ ok: Bool) {
+    print(ok ? "PASS" : "FAIL", what)
+    if !ok { failed += 1 }
+}
+func wait(_ seconds: Double, until done: () -> Bool) {
+    let end = Date().addingTimeInterval(seconds)
+    while !done(), Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.2)) }
+}
+
+// Only this Mac, and nothing that would be passed on to a cloud.
+check("local address accepted", LocalAI.url("/v1/models", on: "localhost:1234/v1")?.absoluteString == "http://localhost:1234/v1/models")
+check("outside address refused", LocalAI.url("", on: "http://example.com") == nil && LocalAI.url("", on: "http://192.168.1.4:11434") == nil)
+check("cloud model hidden", LocalAI.isRemote("gpt-oss:120b-cloud") && !LocalAI.isRemote("qwen2.5:0.5b"))
+check("thinking removed", LocalAI.withoutThinking("<think>hm</think>\nYes.") == "Yes.")
+
+var models: [String]?
+var listed = false
+Task { models = await LocalAI.models(); listed = true }
+wait(30) { listed }
+let names = models ?? []
+let embedder = names.first { $0.hasPrefix("all-minilm") } ?? ""
+let llm = names.first { $0.hasPrefix("qwen2.5") } ?? ""
+check("lists the server's models \(names)", !embedder.isEmpty && !llm.isEmpty)
+
+// Indexed before switching, so the switch has to redo it from stored text.
+let documents = [
+    "/tmp/a.txt": "The landlord agreed that the monthly rent for the flat is 900 pounds, due on the first.",
+    "/tmp/b.txt": "Whisk the eggs with sugar, fold in the flour and bake the sponge cake for thirty minutes.",
+    "/tmp/c.txt": "The telescope showed the rings of Saturn and four moons of Jupiter last night.",
+]
+for (path, text) in documents {
+    Library.shared.replace(path: path, stamp: "1", chunks: [Chunk(kind: .text, locator: 0, text: text)])
+}
+UserDefaults.standard.set(llm, forKey: "localLLM")
+Embedder.shared.useOwn(embedder)
+check("own embedder in use", Embedder.active == .custom && Embedder.ready && !Embedder.usesApple)
+RunLoop.main.run(until: Date().addingTimeInterval(10))
+
+var hits: [Passage] = []
+var searched = false
+DispatchQueue.global().async { hits = Library.shared.passages("how much do I pay to live there each month", limit: 2); searched = true }
+wait(60) { searched }
+check("meaning search finds the rent file \(hits.map { $0.path })", hits.first?.path == "/tmp/a.txt")
+
+Assistant.shared.question = "How much is the monthly rent?"
+Assistant.shared.ask()
+wait(5) { Assistant.shared.working != nil }
+wait(240) { Assistant.shared.working == nil }
+print("ANSWER:", Assistant.shared.answer, Assistant.shared.problem ?? "")
+check("own LLM answers from the files", Assistant.shared.answer.contains("900"))
+
+var reply: String?
+var replied = false
+Task { reply = await SearchModel.reply("Reply with the single word: hello"); replied = true }
+wait(120) { replied }
+check("description search uses own LLM", reply?.lowercased().contains("hello") == true)
+Embedder.shared.useOwn("")
+check("switching back", Embedder.active != .custom)
+
+// Updating.
+var latest: Release?
+var fetched = false
+Task { latest = try? await Update.fetch(); fetched = true }
+wait(30) { fetched }
+check("reads the latest release \(latest?.version ?? "none")", latest?.files[Update.imageName] != nil && latest?.files["SHA256SUMS.txt"] != nil)
+check("compares versions", Update.isNewer("2.10.0", than: "2.9.1") && !Update.isNewer("2.2.0", than: "2.2.0"))
+
+let image = URL(fileURLWithPath: "build/test/new.dmg")
+let bytes = try! Data(contentsOf: image)
+let sums = Data("\(Update.hash(bytes))  \(Update.imageName)\n".utf8)
+let key = Curve25519.Signing.PrivateKey()
+let public64 = key.publicKey.rawRepresentation.base64EncodedString()
+let signature = Data(try! key.signature(for: sums).base64EncodedString().utf8)
+func accepts(_ data: Data, _ signed: Data?, _ known: String?) -> Bool {
+    (try? Update.verify(image: data, name: Update.imageName, sums: sums, signature: signed, key: known)) != nil
+}
+check("good download accepted", accepts(bytes, nil, nil) && accepts(bytes, signature, public64))
+check("changed download refused", !accepts(bytes + [0], signature, public64))
+check("missing or wrong signature refused", !accepts(bytes, nil, public64)
+      && !accepts(bytes, signature, Curve25519.Signing.PrivateKey().publicKey.rawRepresentation.base64EncodedString()))
+
+let installed = URL(fileURLWithPath: "build/test/installed/Origin.app")
+let built = NSDictionary(contentsOfFile: "build/Origin.app/Contents/Info.plist")!
+do {
+    try Update.install(image: image, over: installed, identifier: built["CFBundleIdentifier"] as! String,
+                       version: built["CFBundleShortVersionString"] as! String)
+    let now = NSDictionary(contentsOf: installed.appendingPathComponent("Contents/Info.plist"))
+    check("replaces the old app", now?["CFBundleShortVersionString"] as? String == built["CFBundleShortVersionString"] as? String)
+} catch { check("replaces the old app: \(error)", false) }
+
+print(failed == 0 ? "ALL PASSED" : "\(failed) FAILED")
+exit(failed == 0 ? 0 : 1)

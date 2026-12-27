@@ -162,6 +162,12 @@ final class AppController: ObservableObject {
             return nil
         }
 
+        Task { @MainActor in Updater.shared.start() }
+        // Catches up anything indexed while the person's own model server was not running.
+        if LocalAI.embedder != nil {
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 10) { Library.shared.upgradeVectors() }
+        }
+
         // Open the window on every launch, so starting the app always shows something. The only
         // exception is the silent start at login, once the welcome has been seen.
         UserDefaults.standard.set(true, forKey: firstRunKey)
@@ -528,6 +534,7 @@ private final class MainMenu: NSObject {
         }
         add("Origin", [
             item("About Origin", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+            item("Check for Updates…", #selector(checkUpdates), own: true),
             .separator(),
             item("Settings…", #selector(settings), ",", own: true),
             .separator(),
@@ -582,6 +589,7 @@ private final class MainMenu: NSObject {
     @objc private func cleaner() { VaultActions.showCleaner() }
     @objc private func vault() { VaultActions.showVault() }
     @objc private func openHelp() { HelpWindow.show() }
+    @objc private func checkUpdates() { Task { @MainActor in Updater.shared.check(asked: true) } }
     @objc private func settings() { AppController.shared.showSettings() }
     @objc private func find() { AppController.shared.showSearch() }
     @objc private func openFiles() { FileActions.open(AppController.shared.menuSelection) }

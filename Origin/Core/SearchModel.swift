@@ -1109,6 +1109,8 @@ final class Ask: ObservableObject {
 
     /// Apple's on-device model on macOS 26 or later, otherwise Ollama if it is running.
     static func reply(_ prompt: String) async -> String? {
+        // A model the person picked comes first.
+        if LocalAI.llm != nil, let answer = await LocalAI.complete(prompt) { return answer }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *), case .available = SystemLanguageModel.default.availability,
            let answer = try? await LanguageModelSession().respond(to: prompt) { return answer.content }

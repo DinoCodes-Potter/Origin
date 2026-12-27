@@ -309,11 +309,12 @@ final class Library {
         }
         // The downloaded model takes over: every language if it knows many, otherwise English.
         let model = Embedder.active
+        let code = model.code
         let takes = Embedder.ready ? made.indices.filter { made[$0].3 && (model.multilingual || made[$0].1 == "en") } : []
         for start in stride(from: 0, to: takes.count, by: 16) {
             let batch = Array(takes[start..<min(start + 16, takes.count)])
             guard let better = Embedder.shared.vectors(batch.map { made[$0].0.text }, model: model) else { break }
-            for (i, vector) in zip(batch, better) { made[i].1 = model.code; made[i].2 = vector }
+            for (i, vector) in zip(batch, better) { made[i].1 = code; made[i].2 = vector }
         }
         writeQueue.sync {
             guard let db = writer else { return }
@@ -402,7 +403,9 @@ final class Library {
                     if model != Embedder.active || Embedder.usesApple { continue }
                     return
                 }
-                made = zip(mine, better).map { (batch[$0].0, model.code, $1) }
+                // The person may have changed their own model while this batch was away.
+                if model.code != wanted { continue }
+                made = zip(mine, better).map { (batch[$0].0, wanted, $1) }
             }
             for i in batch.indices where apple || languages[i] != "en" {
                 if let vector = Semantic.shared.vector(batch[i].1, language: languages[i]) {
@@ -922,7 +925,7 @@ final class Library {
             queries[UInt8(i)] = v
         }
         // EmbeddingGemma gives any two texts a high likeness, so a match has to beat sentences that say nothing.
-        let usual = model == .gemma && small != nil ? DeepMedia.shared.query(query)?.baseline ?? [] : []
+        let usual = model.judgedByLead && small != nil ? DeepMedia.shared.query(query)?.baseline ?? [] : []
         var scored: [(chunk: Int64, score: Double, order: Double)] = []
         for i in all.ids.indices {
             if i % 4096 == 0, !alive() { return [] }
@@ -933,7 +936,7 @@ final class Library {
             let cosine = Double(dot) / (127.0 * 127.0)
             var order = cosine
             // Without its neutral sentences EmbeddingGemma's likeness can't be judged.
-            if all.languages[i] == small, model == .gemma, usual.isEmpty { continue }
+            if all.languages[i] == small, model.judgedByLead, usual.isEmpty { continue }
             if all.languages[i] == small, !usual.isEmpty {
                 let neutral = usual.reduce(0.0) { sum, other in
                     var dot: Int32 = 0

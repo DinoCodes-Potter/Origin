@@ -1980,9 +1980,9 @@ final class QuickState: ObservableObject {
         // A question in plain words gets an offer of a written answer, last, so Return still opens a file.
         let spoken = q.lowercased().split(separator: " ")
         let asking: Set<Substring> = ["what", "when", "where", "who", "why", "how", "which", "did", "does", "summarise", "summarize", "explain"]
-        if Assistant.supported, spoken.count >= 4, asking.contains(spoken[0]) {
+        if Assistant.supported || LocalAI.llm != nil, spoken.count >= 4, asking.contains(spoken[0]) {
             list.append(QuickItem(id: "offer answer", title: "Get a written answer",
-                                  detail: Assistant.shared.ready ? "Ask the local model about your files" : "Needs Qwen. You can skip it.",
+                                  detail: Assistant.shared.ready ? "Ask the local model about your files" : "Needs a local model. You can skip it.",
                                   symbol: "text.bubble") {
                 AskWindow.show(q)
                 Assistant.shared.ask()

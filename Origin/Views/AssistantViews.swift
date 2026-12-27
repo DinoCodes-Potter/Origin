@@ -7,6 +7,7 @@ import SwiftUI
 struct AssistantSetup: View {
     @ObservedObject private var assistant = Assistant.shared
     @ObservedObject private var embedder = Embedder.shared
+    @ObservedObject private var own = LocalAI.shared
     let tint: Color
 
     init(tint: Color = .accentColor) { self.tint = tint }
@@ -16,8 +17,15 @@ struct AssistantSetup: View {
     }
 
     var body: some View {
+        VStack(spacing: 10) {
+            if own.answerModel.isEmpty { builtIn }
+            OwnModelPicker(label: "Or answer with your own model", chosen: $own.answerModel)
+        }
+    }
+
+    @ViewBuilder private var builtIn: some View {
         if !Assistant.supported {
-            Text("The local model needs a Mac with Apple silicon.").font(.callout).foregroundStyle(.secondary)
+            Text("Origin's own model needs a Mac with Apple silicon.").font(.callout).foregroundStyle(.secondary)
         } else {
             VStack(spacing: 10) {
                 HStack(spacing: 8) {
@@ -80,6 +88,34 @@ struct AssistantSetup: View {
     }
 }
 
+/// Picking a model the person already runs. An empty name means none.
+struct OwnModelPicker: View {
+    @ObservedObject private var own = LocalAI.shared
+    let label: String
+    @Binding var chosen: String
+
+    var body: some View {
+        DisclosureGroup(label + (chosen.isEmpty ? "" : ": \(chosen)")) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    TextField("Server address", text: $own.server).textFieldStyle(.roundedBorder)
+                    Button("Find Models") { own.refresh() }
+                }
+                Picker("Model", selection: $chosen) {
+                    Text("None").tag("")
+                    if !chosen.isEmpty, !own.found.contains(chosen) { Text(chosen).tag(chosen) }
+                    ForEach(own.found, id: \.self) { Text($0).tag($0) }
+                }
+                if let note = own.note { Text(note).foregroundStyle(.secondary) }
+                Text("Works with Ollama (port 11434), LM Studio (1234) and other servers on this Mac. Your files stay on it.")
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.top, 4)
+        }
+        .font(.caption)
+    }
+}
+
 /// Choosing and downloading a search model. Shared by the intro and Settings.
 struct EmbedderSetup: View {
     @ObservedObject private var embedder = Embedder.shared
@@ -98,6 +134,9 @@ struct EmbedderSetup: View {
                 Text("Ranked from fastest to most accurate. Bigger models use more RAM.")
                     .foregroundStyle(.secondary)
             }
+            OwnModelPicker(label: "Or search with your own embedding model", chosen: Binding(
+                get: { embedder.choice == .custom ? LocalAI.embedder ?? "" : "" },
+                set: { embedder.useOwn($0) }))
             Text("Changing or deleting a model does not re-index your files. Only the meaning data is redone, from text already stored.")
                 .foregroundStyle(.secondary)
             if let updating = embedder.updating { Text(updating).foregroundStyle(.secondary) }
@@ -132,6 +171,8 @@ struct EmbedderSetup: View {
                 ProgressView(value: embedder.progress ?? 0) { Text("Downloading \(wanted.title)… it carries on if you move on.") }
                 Button("Cancel") { embedder.cancel() }
             }
+        } else if embedder.choice == .custom {
+            Toggle("Use for AI search", isOn: $embedder.on).toggleStyle(.switch).controlSize(.mini)
         } else if embedder.installed.contains(embedder.choice) {
             HStack(spacing: 10) {
                 Toggle("Use for AI search", isOn: $embedder.on)
@@ -180,12 +221,13 @@ enum AskWindow {
 
 private struct AskView: View {
     @ObservedObject private var assistant = Assistant.shared
+    @ObservedObject private var own = LocalAI.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if !assistant.ready {
                 Spacer()
-                Text("A written answer needs the Qwen model. It's optional: skip it and search still finds your files.")
+                Text("A written answer needs the Qwen model or one of your own. It's optional: skip it and search still finds your files.")
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                 AssistantSetup()
@@ -245,7 +287,8 @@ private struct AskView: View {
             }
         }
         HStack {
-            Text("\(assistant.precision.title) precision. A small model can be wrong: check the sources.")
+            Text(own.answerModel.isEmpty ? "\(assistant.precision.title) precision. A small model can be wrong: check the sources."
+                 : "\(own.answerModel). A model can be wrong: check the sources.")
                 .font(.caption).foregroundStyle(.secondary)
             Spacer()
             if assistant.loaded {

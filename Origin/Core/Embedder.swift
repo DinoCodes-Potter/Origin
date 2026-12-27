@@ -6,7 +6,12 @@ import Foundation
 /// The downloadable search models, listed fastest and least accurate first.
 enum EmbeddingModel: String, CaseIterable, Identifiable {
     case minilm, bge, gemma, qwen
+    /// A model the person runs themselves (see `LocalAI`). It is not in the download list.
+    case custom
+    static var allCases: [EmbeddingModel] { [.minilm, .bge, .gemma, .qwen] }
     var id: String { rawValue }
+    /// These give any two texts a high likeness, or an unknown one, so a match must beat neutral sentences.
+    var judgedByLead: Bool { self == .gemma || self == .custom }
 
     var title: String {
         switch self {
@@ -14,6 +19,7 @@ enum EmbeddingModel: String, CaseIterable, Identifiable {
         case .bge: return "BGE Small"
         case .gemma: return "EmbeddingGemma 2"
         case .qwen: return "Qwen3 0.6B"
+        case .custom: return LocalAI.embedder ?? "Your model"
         }
     }
     var note: String {
@@ -22,6 +28,7 @@ enum EmbeddingModel: String, CaseIterable, Identifiable {
         case .bge: return "Fast, good · English"
         case .gemma: return "Pictures, sound and text · many languages"
         case .qwen: return "Slowest, most accurate · many languages"
+        case .custom: return "Your own model"
         }
     }
     var size: String {
@@ -30,6 +37,7 @@ enum EmbeddingModel: String, CaseIterable, Identifiable {
         case .bge: return "37 MB"
         case .gemma: return "865 MB"
         case .qwen: return "639 MB"
+        case .custom: return ""
         }
     }
     /// EmbeddingGemma's second part, which lets it take pictures and sound. 555 MB.
@@ -38,8 +46,8 @@ enum EmbeddingModel: String, CaseIterable, Identifiable {
     static let mediaHash = "0531309472a6bc6f4b146c3736eee7795ec9db1903c25490d3c937490cef6dd8"
 
     /// The `lang` of its vectors. Not a language code, so it never matches one by prefix.
-    var code: String { "x-" + rawValue }
-    var multilingual: Bool { self == .gemma || self == .qwen }
+    var code: String { self == .custom ? "x-own:" + (LocalAI.embedder ?? "") : "x-" + rawValue }
+    var multilingual: Bool { self == .gemma || self == .qwen || self == .custom }
 
     var file: String {
         switch self {
@@ -47,6 +55,7 @@ enum EmbeddingModel: String, CaseIterable, Identifiable {
         case .bge: return "bge-small-en-v1.5-q8_0.gguf"
         case .gemma: return "embeddinggemma-2-Q8_0.gguf"
         case .qwen: return "Qwen3-Embedding-0.6B-Q8_0.gguf"
+        case .custom: return ""
         }
     }
     var url: URL {
@@ -56,6 +65,7 @@ enum EmbeddingModel: String, CaseIterable, Identifiable {
         case .bge: path = "CompendiumLabs/bge-small-en-v1.5-gguf/resolve/main/"
         case .gemma: path = "ggml-org/embeddinggemma-2-GGUF/resolve/6ea3e3a309d12a4779cfda98b8c19800d2d5da71/"
         case .qwen: path = "Qwen/Qwen3-Embedding-0.6B-GGUF/resolve/main/"
+        case .custom: path = ""
         }
         return URL(string: "https://huggingface.co/" + path + file)!
     }
@@ -65,6 +75,7 @@ enum EmbeddingModel: String, CaseIterable, Identifiable {
         case .bge: return "ec38e8da142596baa913124ae50550de284b6916bf59577ef2f0cb9660c2f514"
         case .gemma: return "2188ac1deca4b77dffefd603c2776a9d76d9d74ec01841392982ebb840b09135"
         case .qwen: return "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439"
+        case .custom: return ""
         }
     }
     /// How the model turns its tokens into one vector.
@@ -77,13 +88,14 @@ enum EmbeddingModel: String, CaseIterable, Identifiable {
         case .bge: return "Represent this sentence for searching relevant passages: "
         case .gemma: return "task: search result | query: "
         case .qwen: return "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery:"
+        case .custom: return ""
         }
     }
     var documentPrefix: String { self == .gemma ? "title: none | text: " : "" }
     /// The weakest likeness worth showing. Starting points, not tuned on real libraries.
     /// EmbeddingGemma's is not used on the likeness itself: almost any two texts reach 0.6 with it, so it is
     /// how far a match beats `DeepMedia`'s neutral sentences that counts.
-    var floor: Double { self == .minilm ? 0.25 : self == .bge ? 0.55 : self == .gemma ? 0.02 : 0.35 }
+    var floor: Double { self == .minilm ? 0.25 : self == .bge ? 0.55 : judgedByLead ? 0.02 : 0.35 }
 }
 
 /// Optional models that search by meaning.
@@ -104,8 +116,12 @@ final class Embedder: ObservableObject {
     }
     /// The switch under the model list. Off means Apple's models, with the download kept.
     static var switchedOn: Bool { UserDefaults.standard.object(forKey: "embedderOn") as? Bool ?? true }
-    static var usesApple: Bool { !switchedOn || !anyInstalled }
-    static var ready: Bool { switchedOn && Assistant.supported && has(active) && Assistant.server() != nil }
+    static var usesApple: Bool { !switchedOn || (active == .custom ? LocalAI.embedder == nil : !anyInstalled) }
+    static var ready: Bool {
+        guard switchedOn else { return false }
+        if active == .custom { return LocalAI.embedder != nil }
+        return Assistant.supported && has(active) && Assistant.server() != nil
+    }
 
     private static var mediaPath: URL { folder.appendingPathComponent(EmbeddingModel.mediaFile) }
     static var hasMedia: Bool { FileManager.default.fileExists(atPath: mediaPath.path) }
@@ -123,7 +139,7 @@ final class Embedder: ObservableObject {
 
     /// The one highlighted in the list. It becomes the active one once it is downloaded.
     @Published var choice = Embedder.active {
-        didSet { if installed.contains(choice) { use(choice) } }
+        didSet { if installed.contains(choice), Self.active != choice { use(choice) } }
     }
     @Published private(set) var installed = Set(EmbeddingModel.allCases.filter(Embedder.has))
     @Published private(set) var downloading: EmbeddingModel?
@@ -142,6 +158,22 @@ final class Embedder: ObservableObject {
         UserDefaults.standard.set(m.rawValue, forKey: "embedderModel")
         on = true  // Picking a model switches it on.
         refresh()
+    }
+
+    /// Switches search to a model the person runs, or with an empty name back again.
+    func useOwn(_ name: String) {
+        let defaults = UserDefaults.standard
+        if name.isEmpty {
+            defaults.removeObject(forKey: "localEmbedder")
+            guard Self.active == .custom else { return }
+            choice = EmbeddingModel.allCases.first { installed.contains($0) } ?? .bge
+            defaults.set(choice.rawValue, forKey: "embedderModel")
+            refresh()
+        } else {
+            defaults.set(name, forKey: "localEmbedder")
+            choice = .custom
+            use(.custom)
+        }
     }
 
     /// Brings stored data in line with the model now in use.
@@ -267,7 +299,7 @@ final class Embedder: ObservableObject {
     private var key = ""
     private var idle: DispatchWorkItem?
     private var failed = Date.distantPast
-    private var lastQuery: (model: EmbeddingModel, text: String, vector: [Int8])?
+    private var lastQuery: (code: String, text: String, vector: [Int8])?
     private var running: EmbeddingModel?
     /// How often the model has been stopped: a request cut off that way says nothing about the file.
     private var stops = 0
@@ -294,9 +326,9 @@ final class Embedder: ObservableObject {
         // Switched off means off, even for a search asked a moment ago.
         guard Self.ready else { return nil }
         work.lock(); let known = lastQuery; work.unlock()
-        if let known, known.model == model, known.text == text { return known.vector }
+        if let known, known.code == model.code, known.text == text { return known.vector }
         guard let made = vectors([text], model: model, asQuery: true)?.first else { return nil }
-        work.lock(); lastQuery = (model, text, made); work.unlock()
+        work.lock(); lastQuery = (model.code, text, made); work.unlock()
         return made
     }
 
@@ -305,7 +337,7 @@ final class Embedder: ObservableObject {
         guard !Thread.isMainThread, !texts.isEmpty, model == Self.active, Self.ready else { return nil }
         let prefix = asQuery ? model.queryPrefix : model.documentPrefix
         // Kept short enough for the smallest model. EmbeddingGemma has room for a whole piece.
-        let room = model == .gemma ? 4000 : 600
+        let room = model == .gemma ? 4000 : model == .custom ? 1500 : 600
         return send(texts.map { prefix + String($0.prefix(room)) }, model: model)
     }
 
@@ -327,13 +359,20 @@ final class Embedder: ObservableObject {
 
     private func send(_ inputs: [Any], model: EmbeddingModel) -> [[Int8]]? {
         work.lock(); defer { work.unlock() }
-        guard start(model) else { return nil }
-        var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/v1/embeddings")!)
-        request.httpMethod = "POST"
+        var request: URLRequest
+        if model == .custom {
+            guard let name = LocalAI.embedder, !LocalAI.isRemote(name),
+                  let made = LocalAI.request("/v1/embeddings", ["model": name, "input": inputs]) else { return nil }
+            request = made
+        } else {
+            guard start(model) else { return nil }
+            request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/v1/embeddings")!)
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
+            request.httpBody = try? JSONSerialization.data(withJSONObject: ["input": inputs])
+        }
         request.timeoutInterval = 180
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
-        request.httpBody = try? JSONSerialization.data(withJSONObject: ["input": inputs])
         guard let data = Self.fetch(request),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let rows = object["data"] as? [[String: Any]], rows.count == inputs.count else { return nil }
@@ -426,13 +465,16 @@ final class DeepMedia {
     private let running = NSLock()
     private let cache = NSLock()
     private var baseline: [[Int8]] = []
+    private var baselineCode = ""
 
     /// The query and the neutral sentences as vectors. Call off the main thread.
     func query(_ words: String) -> (query: [Int8], baseline: [[Int8]])? {
-        guard Embedder.ready, Embedder.active == .gemma,
-              let asked = Embedder.shared.query(words, model: .gemma) else { return nil }
+        let model = Embedder.active
+        guard Embedder.ready, model.judgedByLead,
+              let asked = Embedder.shared.query(words, model: model) else { return nil }
         cache.lock(); defer { cache.unlock() }
-        if baseline.isEmpty { baseline = Embedder.shared.vectors(Self.neutral, model: .gemma, asQuery: true) ?? [] }
+        if baselineCode != model.code { baseline = []; baselineCode = model.code }
+        if baseline.isEmpty { baseline = Embedder.shared.vectors(Self.neutral, model: model, asQuery: true) ?? [] }
         return baseline.isEmpty ? nil : (asked, baseline)
     }
 

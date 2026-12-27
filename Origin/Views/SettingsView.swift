@@ -250,6 +250,7 @@ struct SettingsView: View {
                 Text(mediaSearch ? "On: reading images, video and audio on this Mac, in the background. Uses more memory and power while it works." : "Off: images, video and audio are not searched inside.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            UpdateSettings()
             Section("Startup") {
                 Toggle("Open Origin when I log in", isOn: $state.launchAtLogin)
                     .onChange(of: state.launchAtLogin) { enabled in

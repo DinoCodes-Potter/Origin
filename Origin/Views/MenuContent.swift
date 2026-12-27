@@ -43,6 +43,7 @@ struct MenuContent: View {
 
         Button("Settings…") { AppController.shared.showSettings() }
             .keyboardShortcut(",")
+        Button("Check for Updates…") { Task { @MainActor in Updater.shared.check(asked: true) } }
         Button("Quit Origin") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
     }
