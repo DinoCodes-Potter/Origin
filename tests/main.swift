@@ -55,7 +55,7 @@ check("own LLM answers from the files", Assistant.shared.answer.contains("900"))
 
 var reply: String?
 var replied = false
-Task { reply = await SearchModel.reply("Reply with the single word: hello"); replied = true }
+Task { reply = await Ask.reply("Reply with the single word: hello"); replied = true }
 wait(120) { replied }
 check("description search uses own LLM", reply?.lowercased().contains("hello") == true)
 Embedder.shared.useOwn("")
