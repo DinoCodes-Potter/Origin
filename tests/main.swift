@@ -89,7 +89,7 @@ do {
 } catch { check("vault round trip: \(error)", false) }
 
 check("site names", siteName("chase.com") == "chase" && siteName("www.bbc.co.uk") == "bbc" && siteName("Screenshots") == nil)
-let listed2 = #"[{"tag_name":"v1.1","html_url":"https://x.test/a","body":"## New\n- **One** [link](https://x.test)","assets":[]},{"tag_name":"v1.2","html_url":"https://x.test/b","body":"> [!IMPORTANT]\n> # Read","assets":[]},{"tag_name":"v1.0","html_url":"https://x.test/c","body":"old","assets":[]}]"#
+let listed2 = ###"[{"tag_name":"v1.1","html_url":"https://x.test/a","body":"## New\n- **One** [link](https://x.test)","assets":[]},{"tag_name":"v1.2","html_url":"https://x.test/b","body":"> [!IMPORTANT]\n> # Read","assets":[]},{"tag_name":"v1.0","html_url":"https://x.test/c","body":"old","assets":[]}]"###
 let both = Update.newest(Data(listed2.utf8), since: "1.0")
 check("notes of skipped versions, without markup \(both?.notes ?? "")",
       both?.version == "1.2" && both?.notes == "Version 1.2\nRead\n\nVersion 1.1\nNew\n• One link")
