@@ -33,7 +33,7 @@ Origin is a file search app, so it needs to see your files. Nothing below upload
 | **Speech Recognition** (optional) | Transcribing audio and video on your Mac | Spoken words are not searchable through Apple's recognizer |
 | **Automation** (optional) | Reading the titles of open browser tabs | Tabs do not appear in search |
 
-Origin uses the network to download the optional models (from Hugging Face) and the program that runs them (from GitHub), and to open a web search when you choose one. Terminal commands, if you enable them, can use the internet like any command you run. More in [Privacy](docs/PRIVACY.md).
+Origin uses the network to check GitHub for a new version (you can turn this off), to download the optional models (from Hugging Face) and the program that runs them (from GitHub), and to open a web search when you choose one. Terminal commands, if you enable them, can use the internet like any command you run. More in [Privacy](docs/PRIVACY.md).
 
 The app is not notarized by Apple, so macOS warns you on first launch. If that is not enough for you, [build it from source](docs/BUILDING.md).
 
