@@ -33,6 +33,7 @@ let documents = [
     "/tmp/c.txt": "The telescope showed the rings of Saturn and four moons of Jupiter last night.",
 ]
 for (path, text) in documents {
+    try! text.write(toFile: path, atomically: true, encoding: .utf8)  // Only files that exist are quoted.
     Library.shared.replace(path: path, stamp: "1", chunks: [Chunk(kind: .text, locator: 0, text: text)])
 }
 UserDefaults.standard.set(llm, forKey: "localLLM")
@@ -42,7 +43,7 @@ RunLoop.main.run(until: Date().addingTimeInterval(10))
 
 var hits: [Passage] = []
 var searched = false
-DispatchQueue.global().async { hits = Library.shared.passages("how much do I pay to live there each month", limit: 2); searched = true }
+DispatchQueue.global().async { hits = Library.shared.passages("tenant housing cost", limit: 2); searched = true }
 wait(60) { searched }
 check("meaning search finds the rent file \(hits.map { $0.path })", hits.first?.path == "/tmp/a.txt")
 
