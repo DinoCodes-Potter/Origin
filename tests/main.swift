@@ -62,6 +62,38 @@ check("description search uses own LLM", reply?.lowercased().contains("hello") =
 Embedder.shared.useOwn("")
 check("switching back", Embedder.active != .custom)
 
+// Small models and long pieces, and a server that is off.
+Embedder.shared.useOwn(embedder)
+var long: [[Int8]]?
+var embedded = false
+DispatchQueue.global().async { long = Embedder.shared.vectors([String(repeating: "harbour lantern ", count: 300)], model: .custom); embedded = true }
+wait(60) { embedded }
+check("long piece embedded by a small model", long?.count == 1)
+Embedder.shared.useOwn("")
+
+// The vault hands back what it was given.
+let secret = URL(fileURLWithPath: NSHomeDirectory() + "/origin-vault-test-\(UUID().uuidString).txt")
+try! "secret".write(to: secret, atomically: true, encoding: .utf8)
+let mark = Data("where it came from".utf8)
+_ = mark.withUnsafeBytes { setxattr(secret.path, "com.apple.metadata:kMDItemWhereFroms", $0.baseAddress, mark.count, 0, 0) }
+do {
+    try Vault.lock(secret)
+    let item = Vault.items().first { $0.original == secret.path }!
+    check("locked, record not readable in the list", !FileManager.default.fileExists(atPath: secret.path)
+          && item.notes != nil && item.notes!.range(of: mark) == nil)
+    let back = try Vault.unlock(item)
+    var found = Data(count: mark.count)
+    let got = found.withUnsafeMutableBytes { getxattr(back.path, "com.apple.metadata:kMDItemWhereFroms", $0.baseAddress, mark.count, 0, 0) }
+    check("unlocked with its record", got == mark.count && found == mark && (try? String(contentsOf: back)) == "secret")
+    try? FileManager.default.removeItem(at: back)
+} catch { check("vault round trip: \(error)", false) }
+
+check("site names", siteName("chase.com") == "chase" && siteName("www.bbc.co.uk") == "bbc" && siteName("Screenshots") == nil)
+let listed2 = #"[{"tag_name":"v1.1","html_url":"https://x.test/a","body":"## New\n- **One** [link](https://x.test)","assets":[]},{"tag_name":"v1.2","html_url":"https://x.test/b","body":"> [!IMPORTANT]\n> # Read","assets":[]},{"tag_name":"v1.0","html_url":"https://x.test/c","body":"old","assets":[]}]"#
+let both = Update.newest(Data(listed2.utf8), since: "1.0")
+check("notes of skipped versions, without markup \(both?.notes ?? "")",
+      both?.version == "1.2" && both?.notes == "Version 1.2\nRead\n\nVersion 1.1\nNew\n• One link")
+
 // Updating.
 var latest: Release?
 var fetched = false

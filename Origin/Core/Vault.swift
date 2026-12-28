@@ -11,17 +11,34 @@ enum Vault {
         let original: String
         let size: Int64
         let locked: Date
+        /// The file's "where from" record, tags and download warning, encrypted like the file.
+        var notes: Data? = nil
+    }
+
+    private static let kept = ["com.apple.metadata:kMDItemWhereFroms", "com.apple.metadata:_kMDItemUserTags",
+                               "com.apple.FinderInfo", "com.apple.quarantine"]
+
+    private static func notes(of url: URL) -> [String: Data] {
+        var out: [String: Data] = [:]
+        for name in kept {
+            let size = getxattr(url.path, name, nil, 0, 0, 0)
+            guard size > 0 else { continue }
+            var data = Data(count: size)
+            if data.withUnsafeMutableBytes({ getxattr(url.path, name, $0.baseAddress, size, 0, 0) }) == size { out[name] = data }
+        }
+        return out
     }
 
     static var folder: URL { Library.folder.appendingPathComponent("Vault") }
 
     enum Failure: LocalizedError {
-        case key, damaged, verify, notAFile
+        case key, damaged, verify, notAFile, changed
         var errorDescription: String? {
             switch self {
             case .key: return "The vault key could not be read from your keychain."
             case .damaged: return "The locked copy is damaged or the key is wrong."
             case .verify: return "The encrypted copy did not match, so the original was left in place."
+            case .changed: return "The file changed while it was being locked, so it was left in place. Try again."
             case .notAFile: return "Only single files can be locked. Compress a folder first."
             }
         }
@@ -171,14 +188,20 @@ enum Vault {
         let key = try key()
         let id = UUID().uuidString
         let target = blob(id)
+        let marks = notes(of: url)
+        let sealedMarks = marks.isEmpty ? nil : try AES.GCM.seal(PropertyListEncoder().encode(marks), using: key).combined
+        func changed() throws -> Date? { try FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date }
+        let written = try changed()
         do {
             let before = try encrypt(url, to: target, key: key)
             var check = SHA256()
             try decrypt(target, key: key) { check.update(data: $0) }
             guard check.finalize() == before else { throw Failure.verify }
+            // Something wrote to the file while it was being copied: keep the original.
+            guard try changed() == written else { throw Failure.changed }
             var all = try readItems()
             all.append(Item(id: id, name: url.lastPathComponent, original: url.path,
-                            size: Int64(values.fileSize ?? 0), locked: Date()))
+                            size: Int64(values.fileSize ?? 0), locked: Date(), notes: sealedMarks))
             try save(all)
         } catch {
             try? FileManager.default.removeItem(at: target)
@@ -218,6 +241,13 @@ enum Vault {
             try decrypt(blob(item.id), key: key) { try output.write(contentsOf: $0) }
             try output.synchronize()
             try FileManager.default.moveItem(at: part, to: target)
+            if let sealed = item.notes, let box = try? AES.GCM.SealedBox(combined: sealed),
+               let plain = try? AES.GCM.open(box, using: key),
+               let marks = try? PropertyListDecoder().decode([String: Data].self, from: plain) {
+                for (name, data) in marks {
+                    _ = data.withUnsafeBytes { setxattr(target.path, name, $0.baseAddress, data.count, 0, 0) }
+                }
+            }
         } catch {
             try? FileManager.default.removeItem(at: part)
             throw error

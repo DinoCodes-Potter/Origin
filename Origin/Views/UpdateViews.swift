@@ -40,7 +40,7 @@ final class Updater: ObservableObject {
         Task {
             defer { busy = false }
             do {
-                let release = try await Update.fetch()
+                let release = try await Update.fetch(since: current)
                 UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "updateChecked")
                 guard Update.isNewer(release.version, than: current) else {
                     available = nil
@@ -151,6 +151,7 @@ private struct UpdateView: View {
                 } else {
                     if let status = updater.status { Text(status).font(.caption).foregroundStyle(.secondary) }
                     HStack {
+                        Link("Download Page", destination: release.page).font(.caption)
                         Spacer()
                         Button("Later") { updater.later() }
                         Button("Update Now") { updater.install() }.keyboardShortcut(.defaultAction)

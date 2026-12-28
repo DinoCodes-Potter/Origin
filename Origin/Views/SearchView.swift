@@ -832,6 +832,12 @@ Group {
             }
             Text(text).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail).help(text)
             Spacer(minLength: 0)
+            // A screenshot has no website recorded, but it may name one.
+            if let site = model.site, let name = siteName(site) {
+                Button("Also files mentioning “\(name)”") { model.site = nil; model.query = name }
+                    .buttonStyle(.link).font(.caption).lineLimit(1)
+                    .help("Searches all your files, including screenshots, for this name")
+            }
             if !parsed.recall, manual.isEmpty, auto == nil, let filter = parsed.suggested {
                 Button("Use This Filter") { model.query = filter }.buttonStyle(Prominent()).controlSize(.small)
                     .help(Self.plain(filter))

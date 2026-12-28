@@ -26,6 +26,15 @@ final class LocalAI: ObservableObject {
     }
     @Published private(set) var found: [String] = []
     @Published private(set) var note: String?
+    /// Set while the model used for search isn't answering.
+    @Published private(set) var searchProblem: String?
+
+    func searching(worked: Bool) {
+        DispatchQueue.main.async {
+            let text = worked ? nil : "Your search model isn't answering. Check that its server is running. Name and word search still work."
+            if self.searchProblem != text { self.searchProblem = text }
+        }
+    }
 
     static func url(_ path: String, on address: String = LocalAI.address) -> URL? {
         var base = address.trimmingCharacters(in: .whitespaces)

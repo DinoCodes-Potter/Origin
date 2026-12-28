@@ -1,5 +1,14 @@
 import Foundation
 
+/// The name people call a website by: "chase.com" is "chase".
+func siteName(_ site: String) -> String? {
+    let parts = site.lowercased().split(separator: ".").map(String.init)
+    guard parts.count > 1, !site.contains(" ") else { return nil }
+    var i = parts.count - 2
+    if i > 0, ["co", "com", "org", "net", "ac", "gov"].contains(parts[i]) { i -= 1 }
+    return parts[i].count > 2 ? parts[i] : nil
+}
+
 /// Where a file came from, worked out from the `kMDItemWhereFroms` list macOS stores on downloads.
 /// Browsers store `[downloadURL, pageURL]`; Mail stores a `message:` id plus the sender.
 struct Source: Hashable, Codable {

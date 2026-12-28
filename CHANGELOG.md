@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.1 (build 91), not yet released
+
+- The vault gives files back with their "where from" record, Finder tags and download warning.
+- A file that changes while it is being locked is left in place.
+- The update window shows readable notes, including those of versions you skipped.
+- When your own model server is off, Origin says so, and catches up once it is back.
+- With a website selected, one click also finds files that mention it, such as screenshots.
+
 ## 2.2.0 (build 90), 28 December 2026
 
 - Use your own models: answers, description search and meaning search can run on a model served by Ollama, LM Studio or another server on your Mac.

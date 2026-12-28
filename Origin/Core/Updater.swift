@@ -25,7 +25,7 @@ struct Release: Equatable {
 
 /// The parts of updating that need no window: finding, downloading, checking and swapping.
 enum Update {
-    static let latest = URL(string: "https://api.github.com/repos/DinoCodes-Potter/Origin/releases/latest")!
+    static let latest = URL(string: "https://api.github.com/repos/DinoCodes-Potter/Origin/releases?per_page=30")!
 
     struct Failure: Error { let message: String }
 
@@ -56,12 +56,35 @@ enum Update {
         version.compare(current, options: .numeric) == .orderedDescending
     }
 
-    static func fetch() async throws -> Release {
+    /// The newest release, with the notes of every version newer than `current`.
+    static func newest(_ data: Data, since current: String) -> Release? {
+        let rows = (try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]) ?? []
+        let releases = rows.filter { $0["draft"] as? Bool != true && $0["prerelease"] as? Bool != true }
+            .compactMap { (try? JSONSerialization.data(withJSONObject: $0)).flatMap(parse) }
+            .sorted { isNewer($0.version, than: $1.version) }
+        guard let top = releases.first else { return nil }
+        let missed = releases.filter { isNewer($0.version, than: current) }
+        let notes = missed.count < 2 ? plain(top.notes)
+            : missed.map { "Version \($0.version)\n\(plain($0.notes))" }.joined(separator: "\n\n")
+        return Release(version: top.version, notes: notes, page: top.page, files: top.files)
+    }
+
+    /// Release notes are written for a web page. This takes the markup out.
+    static func plain(_ markdown: String) -> String {
+        var text = markdown.replacingOccurrences(of: "\r", with: "")
+        for (pattern, with) in [("(?m)^>\\s*\\[!\\w+\\]\\s*\n", ""), ("(?m)^>\\s?", ""), ("(?m)^#{1,6}\\s*", ""),
+                                ("\\[([^\\]]+)\\]\\([^)]*\\)", "$1"), ("\\*\\*|`", ""), ("(?m)^[-*] ", "• ")] {
+            text = text.replacingOccurrences(of: pattern, with: with, options: .regularExpression)
+        }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static func fetch(since current: String = "0") async throws -> Release {
         var request = URLRequest(url: latest)
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200, let release = parse(data) else {
+        guard (response as? HTTPURLResponse)?.statusCode == 200, let release = newest(data, since: current) else {
             throw Failure(message: "GitHub didn't answer. Try again later.")
         }
         return release

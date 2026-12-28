@@ -24,7 +24,6 @@ jobs:
       - name: Build the app
         run: ./build.sh
       - name: Test own models and updating
-        if: github.ref != 'refs/heads/main'
         run: ./tests/run.sh
       - name: Package
         run: |

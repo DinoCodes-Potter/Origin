@@ -117,6 +117,10 @@ final class Indexer: ObservableObject {
         timer = Timer.scheduledTimer(withTimeInterval: 600, repeats: true) { [weak self] _ in
             self?.checkIfStale()
             NameIndex.shared.refresh()
+            // Redoes anything read while the person's own model server was off.
+            if LocalAI.embedder != nil, Embedder.active == .custom {
+                DispatchQueue.global(qos: .utility).async { Library.shared.upgradeVectors() }
+            }
         }
         DispatchQueue.global(qos: .utility).async {
             Library.shared.upgradeVectors()

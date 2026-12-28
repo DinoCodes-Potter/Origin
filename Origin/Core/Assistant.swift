@@ -415,7 +415,11 @@ final class Assistant: NSObject, ObservableObject, URLSessionDownloadDelegate {
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
         }
         request.timeoutInterval = 300
-        let (bytes, response) = try await URLSession.shared.bytes(for: request)
+        let bytes: URLSession.AsyncBytes, response: URLResponse
+        do { (bytes, response) = try await URLSession.shared.bytes(for: request) }
+        catch where own != nil {
+            throw Failure(message: "Your model server isn't answering. Check that it is running.")
+        }
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
             throw Failure(message: "The model couldn't answer. Try a shorter question.")
         }

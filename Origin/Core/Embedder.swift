@@ -338,7 +338,13 @@ final class Embedder: ObservableObject {
         let prefix = asQuery ? model.queryPrefix : model.documentPrefix
         // Kept short enough for the smallest model. EmbeddingGemma has room for a whole piece.
         let room = model == .gemma ? 4000 : model == .custom ? 1500 : 600
-        return send(texts.map { prefix + String($0.prefix(room)) }, model: model)
+        var made = send(texts.map { prefix + String($0.prefix(room)) }, model: model)
+        if model == .custom {
+            // Some small models refuse long pieces; a shorter one is better than none.
+            if made == nil { made = send(texts.map { String($0.prefix(400)) }, model: model) }
+            LocalAI.shared.searching(worked: made != nil)
+        }
+        return made
     }
 
     /// One picture, as JPEG, in the same space as text.

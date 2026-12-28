@@ -107,6 +107,9 @@ struct OwnModelPicker: View {
                     ForEach(own.found, id: \.self) { Text($0).tag($0) }
                 }
                 if let note = own.note { Text(note).foregroundStyle(.secondary) }
+                if !chosen.isEmpty, chosen == LocalAI.embedder, let problem = own.searchProblem {
+                    Text(problem).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                }
                 Text("Works with Ollama (port 11434), LM Studio (1234) and other servers on this Mac. Your files stay on it.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
