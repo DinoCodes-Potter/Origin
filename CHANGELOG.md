@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.2.0 (build 90), not yet released
+## 2.2.0 (build 90), 28 December 2026
 
 - Use your own models: answers, description search and meaning search can run on a model served by Ollama, LM Studio or another server on your Mac.
 - Updates from inside the app: a window says when a new version is out, with Update Now and Later. Nothing installs until you choose it. Settings has Check Now and how often to check (hourly to weekly, or never).

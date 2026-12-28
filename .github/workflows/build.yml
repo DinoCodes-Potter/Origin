@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main, v2.2.0-dev]
+    branches: [main]
     paths: ['Origin/**', 'build.sh', '.github/workflows/build.yml', '.github/release-version', 'tests/**']
   workflow_dispatch:
 

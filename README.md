@@ -4,7 +4,7 @@
 
 <br>
 
-![Version](https://img.shields.io/badge/version-2.1.2-7c6cf0)
+![Version](https://img.shields.io/badge/version-2.2.0-7c6cf0)
 ![Platform](https://img.shields.io/badge/platform-macOS%2013%2B-black)
 ![Swift](https://img.shields.io/badge/Swift-SwiftUI-orange)
 ![Privacy](https://img.shields.io/badge/search-on--device-green)
@@ -19,6 +19,10 @@
 <img src="docs/screenshots/search.png" width="100%" alt="Origin's search window: files listed by where they came from, with a preview on the right.">
 
 </div>
+
+> [!IMPORTANT]
+> ## ⚠️ Using 2.1.2 or older? Install 2.2.0 by hand, once.
+> **Older versions cannot update themselves.** You need 2.2.0 or later to get future updates without reinstalling. [Download it here](../../releases/latest), then drag **Origin** onto Applications and choose **Replace**.
 
 ## What Origin asks for
 
