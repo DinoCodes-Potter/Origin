@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.2.1 (build 91), not yet released
+## 2.2.1 (build 91), 29 December 2026
 
 - The vault gives files back with their "where from" record, Finder tags and download warning.
 - A file that changes while it is being locked is left in place.
