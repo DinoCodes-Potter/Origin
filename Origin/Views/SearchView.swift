@@ -938,6 +938,10 @@ Group {
                 .monospacedDigit()
             if model.scanning {
                 Spinner(size: 11).transition(.opacity)
+                if !model.results.isEmpty {
+                    Button("Stop") { model.settle() }.buttonStyle(.link)
+                        .help("Found it? Stop searching and keep this list")
+                }
             }
             if indexing.building {
                 if !model.scanning { Spinner(size: 11) }
@@ -1024,7 +1028,7 @@ Group {
         .padding(6)
         .background(on ? Theme.accent.opacity(0.25) : Color.clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .contentShape(Rectangle())
-        .onDrag { NSItemProvider(object: record.url as NSURL) }
+        .onDrag { NotificationCenter.default.post(name: .originFound, object: nil); return NSItemProvider(object: record.url as NSURL) }
         // The double click is listed first, or the single click would swallow it.
         .onTapGesture(count: 2) { FileActions.open([record]) }
         .onTapGesture {
@@ -1081,7 +1085,7 @@ Group {
                         .tag(record.id)
                         .listRowBackground(RowHighlight(on: model.selection.contains(record.id), table: Self.table))
                         .listRowSeparator(.hidden)
-                        .onDrag { NSItemProvider(object: record.url as NSURL) }
+                        .onDrag { NotificationCenter.default.post(name: .originFound, object: nil); return NSItemProvider(object: record.url as NSURL) }
                 }
                 .listStyle(.inset)
                 .scrollContentBackground(.hidden)

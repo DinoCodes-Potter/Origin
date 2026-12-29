@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.2 (build 92), not yet released
+
+- Searching stops once you open, show, preview or drag a result, and there is a Stop button. It no longer starts over when files change in the background.
+
 ## 2.2.1 (build 91), 29 December 2026
 
 - The vault gives files back with their "where from" record, Finder tags and download warning.

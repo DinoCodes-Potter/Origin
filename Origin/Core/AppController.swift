@@ -434,6 +434,7 @@ final class QuickPanel: NSPanel {
 }
 
 extension Notification.Name {
+    static let originFound = Notification.Name("originFound")
     static let originFocusQuick = Notification.Name("originFocusQuick")
     static let originQuickExpand = Notification.Name("originQuickExpand")
     static let originHotKey = Notification.Name("originHotKey")

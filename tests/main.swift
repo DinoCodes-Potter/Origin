@@ -94,6 +94,17 @@ let both = Update.newest(Data(listed2.utf8), since: "1.0")
 check("notes of skipped versions, without markup \(both?.notes ?? "")",
       both?.version == "1.2" && both?.notes == "Version 1.2\nRead\n\nVersion 1.1\nNew\n• One link")
 
+// Finding a file ends the search.
+let search = SearchModel(index: SourceIndex())
+search.query = "lantern harbour"
+check("searching", search.scanning)
+NotificationCenter.default.post(name: .originFound, object: nil)
+check("stops once found", !search.scanning)
+RunLoop.main.run(until: Date().addingTimeInterval(5))
+check("stays stopped", !search.scanning)
+search.query = "telescope rings"
+check("a new search still runs", search.scanning)
+
 // Updating.
 var latest: Release?
 var fetched = false

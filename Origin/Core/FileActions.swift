@@ -34,12 +34,14 @@ enum FileActions {
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
         for record in records { NSWorkspace.shared.open(record.url) }
+        NotificationCenter.default.post(name: .originFound, object: nil)
     }
 
     static func reveal(_ wanted: [FileRecord]) {
         let records = present(wanted)
         guard !records.isEmpty else { return }
         NSWorkspace.shared.activateFileViewerSelecting(records.map(\.url))
+        NotificationCenter.default.post(name: .originFound, object: nil)
     }
 
     static func openSource(_ record: FileRecord) {

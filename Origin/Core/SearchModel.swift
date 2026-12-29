@@ -33,7 +33,7 @@ enum ResultSort: String, CaseIterable, Identifiable {
 }
 
 final class SearchModel: ObservableObject {
-    @Published var query = "" { didSet { if query != oldValue { literal = false; recompute() } } }
+    @Published var query = "" { didSet { if query != oldValue { literal = false; settled = nil; recompute() } } }
     @Published var site: String? = nil { didSet { if site != oldValue { recompute() } } }
     @Published var category: Category = .all {
         didSet {
@@ -60,7 +60,7 @@ final class SearchModel: ObservableObject {
     @Published private(set) var nearMiss = false
     @Published private(set) var recallNote: String?
     /// The file open in Quick Look, or nil.
-    @Published var preview: URL?
+    @Published var preview: URL? { didSet { if preview != nil { settle() } } }
     @Published var sort: ResultSort = .best { didSet { if sort != oldValue { recompute() } } }
 
     @Published private(set) var results: [FileRecord] = []
@@ -89,6 +89,9 @@ final class SearchModel: ObservableObject {
     private var trashed: Set<String> = []
     private var shownQuery = ""
     private var lastSearch = ""
+    /// The search the person has finished with: it isn't run again until something about it changes.
+    private var settled: String?
+    private var foundWatch: AnyCancellable?
     private var autoSelected: Set<String> = []
 
     private let queue = DispatchQueue(label: "origin.search", qos: .userInitiated)
@@ -100,6 +103,7 @@ final class SearchModel: ObservableObject {
 
     init(index: SourceIndex) {
         NameIndex.shared.refresh()
+        foundWatch = NotificationCenter.default.publisher(for: .originFound).sink { [weak self] _ in self?.settle() }
         indexWatch = IndexStatus.shared.$building.removeDuplicates().dropFirst().filter { !$0 }.sink { [weak self] _ in
             DispatchQueue.main.async { if self?.query.isEmpty == false { self?.recompute() } }
         }
@@ -115,6 +119,15 @@ final class SearchModel: ObservableObject {
             self.recordsVersion += 1
             self.recompute()
         }
+    }
+
+    /// Stops looking, keeping what is listed. Used when the person has found their file.
+    func settle() {
+        guard !query.isEmpty else { return }
+        settled = lastSearch
+        // Anything still running for the old number gives up.
+        generation.set(generation.get() + 1)
+        if scanning { scanning = false }
     }
 
     /// Results found while one search runs. Handed from stage to stage, never used by two at once.
@@ -168,6 +181,9 @@ final class SearchModel: ObservableObject {
         // Same search again (a file arrived, screenshot text was read): keep the current list on
         // screen until the new one is complete, instead of shrinking it and growing it again.
         let search = [query, site ?? "", category.rawValue, range.rawValue, "\(inside)", "\(literal)", chosen.joined(), sort.rawValue, "\(minSize)"].joined(separator: "\u{1}")
+        // The file was already found: something arriving in the background doesn't start the hunt again.
+        if search == settled { return }
+        settled = nil
         let refresh = search == lastSearch && !results.isEmpty && searchesMore
         lastSearch = search
 
@@ -322,6 +338,8 @@ final class SearchModel: ObservableObject {
     private func recall(_ clue: Recall.Clue, ticket: Int, alive: @escaping () -> Bool) {
         let (all, texts, query, site, category, range, sort, minSize) = (self.all, self.texts, self.query, self.site, self.category, self.range, self.sort, self.minSize)
         let search = ["recall", query, site ?? "", category.rawValue, range.rawValue, "\(sort.rawValue)", "\(minSize)"].joined(separator: "\u{1}")
+        if search == settled { return }
+        settled = nil
         capped = false
         // Same search again (a file arrived): keep the list on screen until the new one is ready.
         moments = [:]
@@ -352,7 +370,7 @@ final class SearchModel: ObservableObject {
 
     /// A typed path lists that folder. An unfinished last part narrows the list.
     private func browse(_ query: String, sort: ResultSort, minSize: Int64, ticket: Int) {
-        lastSearch = ""; scanning = false; capped = false; snippets = [:]; moments = [:]
+        lastSearch = ""; settled = nil; scanning = false; capped = false; snippets = [:]; moments = [:]
         let sites = self.sites
         DispatchQueue.global(qos: .userInitiated).async {
             let fm = FileManager.default
