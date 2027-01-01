@@ -396,7 +396,7 @@ private struct LibrarySettings: View {
         Form {
             Section {
                 Toggle("Search by contents and meaning", isOn: $on)
-                    .onChange(of: on) { _ in Indexer.shared.restart() }
+                    .onChange(of: on) { wanted in if wanted { Indexer.shared.turnOn() } else { Indexer.shared.stop() } }
                 Toggle("Read scans, photos and video frames", isOn: $see)
                     .onChange(of: see) { _ in Indexer.shared.restart() }
                 Toggle("Find pictures by what’s in them (on-device AI)", isOn: $sight)
@@ -468,15 +468,18 @@ private struct LibrarySettings: View {
                 Button("Show in Finder") {
                     NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: Library.indexPath)])
                 }
-                LabeledContent("Files indexed", value: state.files.formatted())
+                LabeledContent("Files read for content search", value: state.files.formatted())
                 LabeledContent("Index size", value: ByteCountFormatter.string(fromByteCount: state.bytes, countStyle: .file))
-                if indexer.held {
+                if !on {
+                    Text("Content indexing is turned off. File names are still searched.").foregroundStyle(.secondary)
+                    Button("Turn On and Index") { Indexer.shared.turnOn() }
+                } else if indexer.held {
                     Text("Indexing is paused. New and changed files aren't read until you resume.").foregroundStyle(.secondary)
                 } else if let paused = indexer.paused {
                     Text(paused).foregroundStyle(.secondary)
                 } else if indexer.running {
                     ProgressView(value: Double(indexer.done), total: Double(max(indexer.total, 1))) {
-                        Text("\(indexer.done) of \(indexer.total)  \(indexer.current)").font(.caption).lineLimit(1).truncationMode(.middle)
+                        Text(indexer.total == 0 ? "Looking for new files…" : "\(indexer.done) of \(indexer.total)  \(indexer.current)").font(.caption).lineLimit(1).truncationMode(.middle)
                     }
                 }
                 if let result = indexer.checked, !indexer.running {
@@ -494,6 +497,12 @@ private struct LibrarySettings: View {
                 HStack {
                     Button("Rebuild Index") { Indexer.shared.rebuild() }
                     Button("Delete Index and Turn Off") {
+                        let alert = NSAlert()
+                        alert.messageText = "Delete the index and turn content search off?"
+                        alert.informativeText = "Origin will find files by name only until you turn it on again. Your files are not touched. To start the index over, use Rebuild Index."
+                        alert.addButton(withTitle: "Cancel")
+                        alert.addButton(withTitle: "Delete and Turn Off")
+                        guard alert.runModal() == .alertSecondButtonReturn else { return }
                         on = false
                         Indexer.shared.stop()
                         DispatchQueue.global().async {
@@ -507,7 +516,7 @@ private struct LibrarySettings: View {
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
         .onAppear { state.refresh() }
-        .onChange(of: indexer.done) { done in if done % 25 == 0 { state.refresh() } }
+        .onChange(of: indexer.done) { done in if done % 5 == 0 { state.refresh() } }
         .onChange(of: indexer.running) { _ in state.refresh() }
     }
 }

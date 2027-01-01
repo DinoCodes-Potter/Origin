@@ -931,6 +931,7 @@ Group {
 
     @ObservedObject var indexing = IndexStatus.shared
     @ObservedObject var indexer = Indexer.shared
+    @AppStorage("libraryOn") var libraryOn = true
 
     private var footer: some View {
         HStack {
@@ -945,13 +946,15 @@ Group {
             }
             if indexing.building {
                 if !model.scanning { Spinner(size: 11) }
-                Text("Indexing file names (results may be incomplete) \(indexing.current)").lineLimit(1).truncationMode(.middle)
+                Text("Listing file names (results may be incomplete) \(indexing.current)").lineLimit(1).truncationMode(.middle)
             } else if indexer.running, !indexer.held, !indexer.current.isEmpty {
                 if !model.scanning { Spinner(size: 11) }
                 Text("Reading \(indexer.current)").lineLimit(1).truncationMode(.middle)
             }
             Spacer()
-            if Indexer.on, indexer.held || indexer.running {
+            if !libraryOn {
+                Button("Content search is off. Turn On") { indexer.turnOn() }.buttonStyle(.link).lineLimit(1)
+            } else if indexer.held || indexer.running {
                 Button(indexer.held ? "Resume Indexing" : "Pause Indexing") { indexer.setPaused(!indexer.held) }
                     .buttonStyle(.link).lineLimit(1)
                     .help(indexer.held ? "Indexing is paused" : "Stop reading files in the background for now")
@@ -983,6 +986,8 @@ Group {
         let n = model.total
         if n == 0 { return model.scanning ? "Searching…" : "" }
         let number = n.formatted() + (model.capped ? "+" : "")
+        // With nothing typed, the list is the files whose website or sender is recorded, not every file.
+        if model.query.isEmpty && model.site == nil { return "\(number) files with a known source" }
         return n == 1 ? "1 result" : "\(number) results"
     }
 

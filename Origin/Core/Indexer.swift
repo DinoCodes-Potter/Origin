@@ -145,8 +145,18 @@ final class Indexer: ObservableObject {
         start()
     }
 
+    /// Turns content indexing on and lifts any pause, so that reading really starts.
+    func turnOn() {
+        UserDefaults.standard.set(true, forKey: "libraryOn")
+        setPaused(false)
+        restart()
+    }
+
     func rebuild() {
         stop()
+        // Asking for a new index means wanting one, even after "Delete Index and Turn Off".
+        UserDefaults.standard.set(true, forKey: "libraryOn")
+        setPaused(false)
         queue.async {
             Library.shared.erase()
             DispatchQueue.main.async { self.start() }

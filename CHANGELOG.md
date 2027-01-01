@@ -3,6 +3,8 @@
 ## 2.2.2 (build 92), not yet released
 
 - Searching stops once you open, show, preview or drag a result, and there is a Stop button. It no longer starts over when files change in the background.
+- After "Delete Index and Turn Off", indexing can be turned on again from Settings, the search window or Rebuild Index. Deleting now asks first.
+- The screen says when indexing is off, rather than paused, and what the file counts mean.
 
 ## 2.2.1 (build 91), 29 December 2026
 
