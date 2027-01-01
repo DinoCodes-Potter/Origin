@@ -35,10 +35,10 @@ enum Extractor {
             out = picture(url)
         } else if videos.contains(ext) {
             if looksAtPictures { out = video(url, keepGoing: keepGoing) }
-            if listens, keepGoing() { out += speech(url) }
+            if listens, keepGoing() { out += speech(url, keepGoing: keepGoing) }
         } else if sounds.contains(ext) {
             out = tags(url)
-            if listens, keepGoing() { out += speech(url) }
+            if listens, keepGoing() { out += speech(url, keepGoing: keepGoing) }
         } else if packed.contains(ext) {
             guard size < 30_000_000, let data = TextReader.data(url) else { return [] }
             out = split(String(decoding: data.prefix(1_500_000), as: UTF8.self), kind: .text, locator: 0)
@@ -275,7 +275,7 @@ enum Extractor {
     }
 
     /// On-device only. Returns roughly ten-second pieces with their start times.
-    private static func speech(_ url: URL) -> [Chunk] {
+    private static func speech(_ url: URL, keepGoing: () -> Bool) -> [Chunk] {
         let asset = AVURLAsset(url: url)
         // Speech throws an exception, which Swift can't catch, on a video with no sound.
         guard let recognizer = SFSpeechRecognizer(), recognizer.supportsOnDeviceRecognition,
@@ -304,7 +304,11 @@ enum Extractor {
         }
         let length = CMTimeGetSeconds(blocking { try await asset.load(.duration) } ?? .zero)
         let patience = max(120, length.isFinite ? length : 0)
-        if done.wait(timeout: .now() + patience) == .timedOut { task.cancel() }
+        // Waited for in short steps, so Pause doesn't have to sit out a long recording.
+        let end = DispatchTime.now() + patience
+        while done.wait(timeout: .now() + 0.25) == .timedOut {
+            if DispatchTime.now() >= end || !keepGoing() { task.cancel(); break }
+        }
         lock.lock(); defer { lock.unlock() }
         if heard.isEmpty { keep(latest) }
         var out: [Chunk] = []

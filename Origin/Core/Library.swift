@@ -296,7 +296,9 @@ final class Library {
         }, [])
     }
 
-    func replace(path: String, stamp: String, chunks: [Chunk]) {
+    /// False means it was stopped part way and nothing was written.
+    @discardableResult
+    func replace(path: String, stamp: String, chunks: [Chunk], keepGoing: () -> Bool = { true }) -> Bool {
         // Vectors are made before the transaction, which keeps the write lock short.
         // A large code or data file has hundreds of pieces; meaning is only worked out for its opening ones.
         // Every piece is still searchable by its words.
@@ -305,17 +307,19 @@ final class Library {
         var made: [(Chunk, String, [Int8]?, Bool)] = chunks.enumerated().map { index, chunk in
             let language = chunk.kind == .label || chunk.kind == .frame ? "en" : Semantic.language(of: chunk.text)
             let wanted = (!Indexer.wholeMac || Indexer.inHome(path)) && chunk.text.count >= 12 && (chunk.kind != .text || index < limit)
-            return (chunk, language, wanted ? Semantic.shared.vector(chunk.text, language: language) : nil, wanted)
+            return (chunk, language, wanted && keepGoing() ? Semantic.shared.vector(chunk.text, language: language) : nil, wanted)
         }
         // The downloaded model takes over: every language if it knows many, otherwise English.
         let model = Embedder.active
         let code = model.code
         let takes = Embedder.ready ? made.indices.filter { made[$0].3 && (model.multilingual || made[$0].1 == "en") } : []
         for start in stride(from: 0, to: takes.count, by: 16) {
+            guard keepGoing() else { return false }
             let batch = Array(takes[start..<min(start + 16, takes.count)])
             guard let better = Embedder.shared.vectors(batch.map { made[$0].0.text }, model: model) else { break }
             for (i, vector) in zip(batch, better) { made[i].1 = code; made[i].2 = vector }
         }
+        guard keepGoing() else { return false }
         writeQueue.sync {
             guard let db = writer else { return }
             db.exec("BEGIN")
@@ -338,6 +342,7 @@ final class Library {
             db.exec("COMMIT")
         }
         markStale()
+        return true
     }
 
     private let upgrading = NSLock()

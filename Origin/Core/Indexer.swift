@@ -302,10 +302,11 @@ final class Indexer: ObservableObject {
                 UserDefaults.standard.set(path, forKey: Self.inFlight)
                 let press = Self.pauses.get()
                 // Written inline: `alive` can't be stored in a variable's closure.
+                let going = { !Self.userPaused && press == Self.pauses.get() }
                 if let chunks = Extractor.chunks(for: URL(fileURLWithPath: path), size: size,
-                                                 keepGoing: { alive() && !Self.userPaused && press == Self.pauses.get() }) {
-                    Library.shared.replace(path: path, stamp: stamp, chunks: chunks)
-                    finished = true
+                                                 keepGoing: { alive() && going() }) {
+                    finished = Library.shared.replace(path: path, stamp: stamp, chunks: chunks,
+                                                      keepGoing: { alive() && going() })
                 } else {
                     finished = !Self.userPaused && press == Self.pauses.get()
                 }

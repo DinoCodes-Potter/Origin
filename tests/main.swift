@@ -112,6 +112,13 @@ Indexer.shared.rebuild()
 check("rebuild turns indexing back on", Indexer.on && !Indexer.userPaused && !Indexer.shared.held)
 RunLoop.main.run(until: Date().addingTimeInterval(3))
 
+// Pause stops a long file without saving half of it.
+var polls = 0
+let many = (0..<500).map { Chunk(kind: .text, locator: Double($0), text: "a sentence about harbour lanterns, number \($0)") }
+try! "x".write(toFile: "/tmp/long.txt", atomically: true, encoding: .utf8)
+let saved = Library.shared.replace(path: "/tmp/long.txt", stamp: "1", chunks: many, keepGoing: { polls += 1; return polls < 5 })
+check("a stopped file is not saved", !saved && Library.shared.stamp(of: "/tmp/long.txt") == nil)
+
 // Updating.
 var latest: Release?
 var fetched = false
