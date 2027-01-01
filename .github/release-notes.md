@@ -1,12 +1,13 @@
 ⚠️ ON 2.1.2 OR OLDER? INSTALL THIS BY HAND, ONCE. Older versions cannot update themselves. Download the .dmg below, drag Origin onto Applications and choose Replace.
 
 Fixed
-• Unlocking a file from the vault now keeps its "where from" record, Finder tags and download warning.
-• A file that changes while being locked is left in place.
-• Update notes are easier to read and include versions you skipped.
-• Origin says when your own model server is not answering, and catches up once it is back.
+• Indexing can be turned back on after "Delete Index and Turn Off", and deleting now asks first.
+• The screen says when indexing is off, rather than paused.
+• Pause takes effect quickly, including during transcription and long documents.
+• Searching stops once you open, show, preview or drag a result.
+• File counts are labelled, so it is clear what they count.
 
 New
-• With a website selected, one click also finds files that mention it, such as screenshots.
+• A Stop button while searching.
 
 Installing by hand: Apple silicon. The app is not notarized, so on first launch open System Settings > Privacy & Security and choose Open Anyway.
